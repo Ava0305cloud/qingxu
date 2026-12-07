@@ -1,0 +1,41 @@
+// Qingxu static application cache. Increment RELEASE for each published update.
+const RELEASE = '0.30-pwa.1';
+const SCOPE = self.registration.scope;
+const PREFIX = 'qingxu-static:' + SCOPE + ':';
+const CACHE = PREFIX + RELEASE;
+const APP = new URL('index.html', SCOPE).href;
+const ASSETS = ['index.html','manifest.json','icon-192.png','icon-512.png','apple-touch-icon.png'].map(p => new URL(p,SCOPE).href);
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await cache.addAll(ASSETS.map(url => new Request(url,{cache:'reload'})));
+    await self.skipWaiting();
+  })());
+});
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    for (const name of await caches.keys()) {
+      if (name.startsWith(PREFIX) && name !== CACHE) await caches.delete(name);
+    }
+    await self.clients.claim();
+  })());
+});
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin || !url.href.startsWith(SCOPE)) return;
+  // Only cache the application shell, never user records, attachments or external links.
+  if (request.mode === 'navigate' && (url.pathname === new URL(SCOPE).pathname || url.pathname === new URL(APP).pathname)) {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request,{cache:'no-cache'});
+        if (response.ok) { try { const cache = await caches.open(CACHE); await cache.put(APP,response.clone()); } catch (_) {} }
+        return response;
+      } catch (_) {
+        return (await caches.open(CACHE)).match(APP).then(response => response || new Response('晴序尚未完成离线缓存，请联网打开一次。',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}}));
+      }
+    })());
+  } else if (ASSETS.includes(url.href)) {
+    event.respondWith((async () => (await (await caches.open(CACHE)).match(request)) || fetch(request))());
+  }
+});

@@ -1,0 +1,26 @@
+{
+  "id": "./",
+  "name": "晴序 Qingxu · 个人生活工作台",
+  "short_name": "晴序",
+  "lang": "zh-CN",
+  "description": "个人生活与工作管理",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f5f0",
+  "theme_color": "#f4f5f0",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
