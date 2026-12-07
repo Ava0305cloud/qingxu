@@ -1,4 +1,4 @@
-/* Qingxu Cloud Sync V0.33
+/* Qingxu Cloud Sync V0.34
  * Supabase Auth + Postgres + private Storage.
  * App data and attachments are encrypted in the browser before upload (AES-256-GCM).
  * The encryption key is derived from a separate user passphrase and stored locally
@@ -44,6 +44,77 @@
   let deferredConflictKey = '';
   let recoveryMode = false;
   let authSubscription = null;
+  let connecting = false, authResolved = false, entryGranted = false, offlineEntry = false, entryMode = 'login';
+  const ENTRY_SIGNED_OUT = 'qingxu-entry-signed-out';
+  const LOCAL_MODE_KEY = 'qingxu-entry-local-only';
+  let localOnly = localStorage.getItem(LOCAL_MODE_KEY) === '1' && !meta().userId;
+  function mayChooseLocal() { return !user && !meta().userId && !recoveryMode && !(statusKind === 'busy' && /正在登录|正在创建账号/.test(statusText)); }
+  window.cloudUseLocal = () => {
+    if (!mayChooseLocal()) return;
+    localStorage.setItem(LOCAL_MODE_KEY, '1'); localOnly = true; entryGranted = false;
+    clearTimeout(debounceTimer); setStatus('仅在本机使用 · 云同步未启用', 'neutral');
+  };
+  window.cloudEnableAccount = () => {
+    localStorage.removeItem(LOCAL_MODE_KEY); localOnly = false; entryMode = 'login';
+    setStatus('正在检查账号服务……', 'neutral');
+    if (!client) connectClient(); else if (user) loadVaultState(); else refreshPanel();
+  };
+  function localOwnerMismatch() { const owner = meta().userId; return !!(user && owner && owner !== user.id); }
+  function canUseOffline() { return !navigator.onLine && !!meta().lastSyncAt && !!meta().userId && localStorage.getItem(ENTRY_SIGNED_OUT) !== '1' && !localOwnerMismatch(); }
+  function setEntryLock(locked) {
+    const root = document.documentElement, wasLocked = root.classList.contains('entry-locked');
+    root.classList.toggle('entry-locked', locked);
+    if (locked && !wasLocked) { for(const d of document.querySelectorAll('dialog[open]:not(.cloud-choice-dialog)')) d.close(); window.scrollTo(0,0); }
+    if (!locked && wasLocked) { if(typeof go === 'function') go(0); if(typeof checkReminders === 'function') checkReminders(); }
+  }
+  function refreshEntry() {
+    const panel = document.getElementById('entry-body'); if (!panel) return;
+    const m = meta();
+    if (localOnly) { setEntryLock(false); return; }
+    if (user && !localOwnerMismatch() && cryptoKey && !busy && m.userId === user.id && m.lastSyncAt && !recoveryMode) entryGranted = true;
+    if (localOwnerMismatch() || recoveryMode || (authResolved && !user && !offlineEntry)) entryGranted = false;
+    if ((entryGranted && user && !recoveryMode && !localOwnerMismatch()) || (offlineEntry && canUseOffline())) { setEntryLock(false); return; }
+    setEntryLock(true);
+    const title = document.getElementById('entry-title'), st = document.getElementById('entry-status');
+    const showStatus = statusKind === 'error' || statusKind === 'busy' || /注册请求|邮件|已退出|密码已更新/.test(statusText);
+    st.hidden = !showStatus; st.className = 'entry-status cloud-sync-status cloud-' + statusKind;
+    st.textContent = showStatus ? statusText : '';
+    let mode, html;
+    if (localOwnerMismatch()) {
+      mode = 'mismatch'; title.textContent = '此设备已有其他账号的数据';
+      html = '<p>为防止私人记录被上传到其他账号，请退出并登录原账号，或使用独立浏览器用户资料。原有记录不会被删除。</p><button class="primary entry-submit" onclick="cloudLogout()">退出当前账号</button>';
+    } else if (!config) {
+      mode = 'unconfigured'; title.textContent = '晴序账号'; html = '<p>账号服务尚未完成部署配置，请网站管理员检查 cloud-config.js。</p><button class="entry-submit" onclick="location.reload()">重新加载</button>';
+    } else if (!authResolved || !client) {
+      mode = 'connecting'; title.textContent = '晴序账号'; html = '<p>正在连接账号服务并检查登录状态。</p><button class="entry-submit" onclick="cloudRetryConnect()">重新连接</button>';
+    } else if (!user) {
+      mode = 'auth-' + entryMode; title.textContent = entryMode === 'signup' ? '注册晴序账号' : entryMode === 'reset' ? '找回登录密码' : '晴序账号';
+      const reset = entryMode === 'reset', signup = entryMode === 'signup';
+      html = `<p>${reset?'输入注册邮箱，接收密码重置链接。':signup?'创建账号，在不同设备同步你的生活记录。':'登录后，在不同设备同步你的生活记录。'}</p><form id="entry-auth-form"><label>邮箱<input id="entry-email" type="email" autocomplete="username" placeholder="请输入邮箱" required></label>${reset?'':`<label>密码<div class="entry-password"><input id="entry-password" type="password" autocomplete="${signup?'new-password':'current-password'}" placeholder="${signup?'至少 8 位':'请输入密码'}" required minlength="8"><button type="button" class="entry-eye" aria-label="显示密码" onclick="cloudToggleEntryPassword()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></label>`}<button type="submit" class="primary entry-submit">${reset?'发送重置邮件':signup?'注册账号':'登录'}</button></form><div class="entry-links">${entryMode==='login'?'<button onclick="cloudEntryMode(&quot;signup&quot;)">注册账号</button><button onclick="cloudEntryMode(&quot;reset&quot;)">忘记密码</button>':'<button onclick="cloudEntryMode(&quot;login&quot;)">返回登录</button>'}</div>`;
+    } else if (recoveryMode) {
+      mode = 'recovery'; title.textContent = '设置新登录密码'; html = '<p>同步加密密码不会随登录密码改变。</p><label>新密码<input id="cloud-reset-pass" type="password" autocomplete="new-password" minlength="8"></label><button class="primary entry-submit" onclick="cloudSetNewLoginPassword()">保存新密码</button>';
+    } else if (!vaultLoaded) {
+      mode = 'loading'; title.textContent = '准备你的工作台'; html = '<p>正在检查云端数据……</p><button class="entry-submit" onclick="cloudRetryVault()">重新检查</button><div class="entry-links"><button onclick="cloudLogout()">退出账号</button></div>';
+    } else if (!cryptoKey) {
+      mode = vault ? 'unlock' : 'create'; title.textContent = vault ? '解锁同步数据' : '保护你的数据';
+      html = vault ? '<p>新设备首次登录，请输入原来设置的同步加密密码。</p><label>同步加密密码<input id="cloud-unlock-pass" type="password" autocomplete="off" placeholder="请输入同步加密密码"></label><button class="primary entry-submit" onclick="cloudUnlockExisting()">解锁并同步</button>' : '<p>首次使用，请设置独立的同步加密密码（至少 12 位）。请妥善保存，忘记后可能无法恢复云端数据。</p><label>同步加密密码<input id="cloud-new-pass" type="password" autocomplete="new-password" placeholder="至少 12 位"></label><label>确认同步加密密码<input id="cloud-new-pass2" type="password" autocomplete="new-password" placeholder="再次输入"></label><button class="primary entry-submit" onclick="cloudCreateVault()">创建并首次同步</button>';
+      html += '<div class="entry-links"><button onclick="cloudLogout()">退出账号</button></div>';
+    } else {
+      mode = 'syncing'; title.textContent = '准备你的工作台'; html = '<p>正在同步你的记录和附件。首次同步完成后会自动进入今日概览。</p><button class="primary entry-submit" onclick="cloudRetryInitialSync()">重新同步</button><div class="entry-links"><button onclick="cloudLogout()">退出账号</button></div>';
+    }
+    if(panel.dataset.mode !== mode) { panel.dataset.mode = mode; panel.innerHTML = html; const form = panel.querySelector('form'); if(form) form.addEventListener('submit', e => {e.preventDefault(); if(statusKind==='busy')return; if(entryMode==='signup')window.cloudSignUp(); else if(entryMode==='reset')window.cloudResetPassword(); else window.cloudSignIn();}); }
+    const submit = panel.querySelector('button[type=submit]'); if(submit) submit.disabled = statusKind==='busy';
+    const extra = document.getElementById('entry-extra');
+    const extras = (mayChooseLocal()?'<div class="entry-local-option"><button class="entry-local-button" onclick="cloudUseLocal()">仅在本机使用</button><small>无需注册，记录仅保存在此浏览器。以后可在「我的空间」启用云同步。</small></div>':'') + (canUseOffline()?'<button onclick="cloudEnterOffline()">离线使用本机记录</button>':'') + (localHasData(db)?'<button onclick="backupFull()">导出本机完整备份</button>':'');
+    if(extra.innerHTML !== extras) extra.innerHTML = extras;
+  }
+  window.cloudEntryMode = mode => { const email = document.getElementById('entry-email')?.value || ''; entryMode=mode; setStatus('', 'neutral'); const field=document.getElementById('entry-email'); if(field) field.value=email; };
+  window.cloudToggleEntryPassword = () => { const el=document.getElementById('entry-password'); if(!el)return; el.type=el.type==='password'?'text':'password'; document.querySelector('.entry-eye')?.setAttribute('aria-label',el.type==='password'?'显示密码':'隐藏密码'); };
+  window.cloudEnterOffline = () => { if(canUseOffline()){offlineEntry=true;setEntryLock(false);} };
+  window.cloudRetryVault = () => loadVaultState();
+  window.cloudRetryInitialSync = () => {deferredConflictKey='';return cloudSyncNow(true);};
+  function authInput(id) { return document.querySelector((document.documentElement.classList.contains('entry-locked') ? '#entry-body #' : '.cloud-sync-card #') + id); }
+
 
   function readJson(key, fallback) {
     try { const value = localStorage.getItem(key); return value ? JSON.parse(value) : fallback; }
@@ -59,6 +130,7 @@
   }
   function refreshPanel() {
     try {
+      refreshEntry();
       if (typeof page === 'undefined' || page !== 9) return;
       const old = document.querySelector('.cloud-sync-card');
       if (!old) { if (typeof render === 'function') render(); return; }
@@ -84,9 +156,11 @@
   function statusIcon() { return statusKind === 'success' ? '✓' : statusKind === 'error' ? '!' : statusKind === 'busy' ? '↻' : '·'; }
 
   function cloudSyncCard() {
-    const status = `<div class="cloud-sync-status cloud-${statusKind}"><b>${statusIcon()} ${safeText(statusText)}</b></div>`;
+    const status = localOnly ? '<div class="cloud-sync-status cloud-neutral"><b>· 仅在本机使用 · 云同步未启用</b></div>' : `<div class="cloud-sync-status cloud-${statusKind}"><b>${statusIcon()} ${safeText(statusText)}</b></div>`;
     let body = '';
-    if (!config?.url || !config?.key) {
+    if (localOnly) {
+      body = '<p class="muted">当前记录仅保存在本机浏览器，不会上传云端。需要跨设备使用时，可登录或注册晴序账号，并迁移现有记录。</p><div class="tools"><button class="primary" onclick="cloudEnableAccount()">登录 / 注册 · 启用云同步</button></div>';
+    } else if (!config?.url || !config?.key) {
       body = `<p class="muted">晴序账号服务尚未完成部署配置，请联系网站管理员。本机记录仍可正常使用。</p>`;
     } else if (!client) {
       body = `<p class="muted">正在连接晴序账号服务。若暂时无法连接，请检查网络后重试；本地功能仍可使用。</p><div class="tools"><button class="primary" onclick="cloudRetryConnect()">重新连接</button></div>`;
@@ -120,9 +194,9 @@
           <div class="tools"><button class="primary" onclick="cloudSyncNow(true)">↻ 立即同步</button><button onclick="cloudShowHistory()">云端历史版本</button><button onclick="cloudLogout()">退出当前设备账号</button></div>`;
       }
     }
-    const mode = !config ? 'unconfigured' : !client ? 'connecting' : !user ? 'login' : recoveryMode ? 'recovery' : !vaultLoaded ? 'loading' : !cryptoKey ? (vault ? 'unlock' : 'create') : 'ready';
+    const mode = localOnly ? 'local' : !config ? 'unconfigured' : !client ? 'connecting' : !user ? 'login' : recoveryMode ? 'recovery' : !vaultLoaded ? 'loading' : !cryptoKey ? (vault ? 'unlock' : 'create') : 'ready';
     const state = safeText(mode + ':' + (user?.id || ''));
-    return `<section class="card cloud-sync-card"><div class="cloud-heading"><h2>☁ ${!user ? '晴序账号' : '云端账号与多设备同步'}</h2><span class="pill">V0.33</span></div>${status}<div class="cloud-sync-body" data-state="${state}">${body}</div><div class="cloud-privacy"><b>隐私保护</b><small>记录和附件在设备上加密后才上传。云端账号之间有独立访问权限；同步加密密码不会上传。请勿在公共或多人共用的浏览器中保存私人资料。</small></div></section>`;
+    return `<section class="card cloud-sync-card"><div class="cloud-heading"><h2>☁ ${localOnly ? '本机使用与云同步' : !user ? '晴序账号' : '云端账号与多设备同步'}</h2><span class="pill">V0.34</span></div>${status}<div class="cloud-sync-body" data-state="${state}">${body}</div><div class="cloud-privacy"><b>隐私保护</b><small>记录和附件在设备上加密后才上传。云端账号之间有独立访问权限；同步加密密码不会上传。请勿在公共或多人共用的浏览器中保存私人资料。</small></div></section>`;
   }
   window.cloudSyncCard = cloudSyncCard;
 
@@ -149,11 +223,13 @@
     throw last || new Error('Supabase SDK 未加载。请检查网络或 CDN 访问。');
   }
   async function connectClient() {
-    if (!config?.url || !config?.key) return;
-    if (client) return;
+    if (localOnly || !config?.url || !config?.key) return;
+    if (connecting || (client && authResolved)) return;
+    connecting = true;
     setStatus('正在连接 Supabase……', 'busy');
     try {
       await ensureSdk();
+      if (localOnly) { connecting = false; return; }
       client = window.supabase.createClient(config.url, config.key, {
         auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' }
       });
@@ -163,8 +239,11 @@
         const nextUser = nextSession?.user || null;
         const changed = user?.id !== nextUser?.id;
         session = nextSession; user = nextUser;
-        if (changed) { cryptoKey = null; keySalt = null; vault = null; vaultLoaded = false; }
+        authResolved = true;
+        if (event === 'SIGNED_OUT') { entryGranted=false; offlineEntry=false; localStorage.setItem(ENTRY_SIGNED_OUT,'1'); }
+        if (changed) { entryGranted=false; offlineEntry=false; cryptoKey = null; keySalt = null; vault = null; vaultLoaded = false; }
         setTimeout(async () => {
+          if (localOnly) return;
           if (user) { if (!vaultLoaded || event === 'PASSWORD_RECOVERY') await loadVaultState(); }
           else { vaultLoaded = false; setStatus('已连接，请登录或注册。', 'success'); }
           refreshPanel();
@@ -172,18 +251,20 @@
       });
       const { data, error } = await client.auth.getSession();
       if (error) throw error;
-      session = data.session; user = session?.user || null;
+      session = data.session; user = session?.user || null; authResolved = true;
+      if (localOnly) { connecting = false; return; }
       if (user) await loadVaultState();
       else setStatus('连接成功，请登录或注册。', 'success');
     } catch (error) {
       client = null; setStatus(error.message || '连接失败', 'error');
     }
+    connecting = false;
     refreshPanel();
   }
   window.cloudRetryConnect = () => connectClient();
   function authFields() {
-    const email = document.getElementById('cloud-auth-email')?.value.trim();
-    const password = document.getElementById('cloud-auth-password')?.value || '';
+    const email = (authInput('entry-email') || authInput('cloud-auth-email'))?.value.trim();
+    const password = (authInput('entry-password') || authInput('cloud-auth-password'))?.value || '';
     if (!email || !password) throw new Error('请填写邮箱和登录密码。');
     if (password.length < 8) throw new Error('登录密码至少 8 位。');
     return { email, password };
@@ -195,7 +276,7 @@
       setStatus('正在创建账号……', 'busy');
       const { data, error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: location.href.split('#')[0] } });
       if (error) throw error;
-      if (data.session) { session = data.session; user = data.user; await loadVaultState(); setStatus('账号创建成功。', 'success'); }
+      if (data.session) { session = data.session; user = data.user; authResolved=true; await loadVaultState(); }
       else setStatus('注册请求已提交。请打开邮箱中的验证链接，再返回晴序登录。', 'success');
     } catch (error) { setStatus(error.message || '注册失败', 'error'); }
   };
@@ -206,12 +287,12 @@
       setStatus('正在登录……', 'busy');
       const { data, error } = await client.auth.signInWithPassword({ email, password });
       if (error) throw error;
-      session = data.session; user = data.user; await loadVaultState(); setStatus('登录成功。', 'success');
+      session = data.session; user = data.user; authResolved=true; await loadVaultState();
     } catch (error) { setStatus(error.message || '登录失败', 'error'); }
   };
   window.cloudResetPassword = async () => {
     try {
-      const email = document.getElementById('cloud-auth-email')?.value.trim();
+      const email = (authInput('entry-email') || authInput('cloud-auth-email'))?.value.trim();
       if (!email) throw new Error('请先填写邮箱。');
       const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: location.href.split('#')[0] });
       if (error) throw error;
@@ -220,7 +301,7 @@
   };
   window.cloudSetNewLoginPassword = async () => {
     try {
-      const password = document.getElementById('cloud-reset-pass')?.value || '';
+      const password = authInput('cloud-reset-pass')?.value || '';
       if (password.length < 8) throw new Error('新登录密码至少 8 位。');
       const { error } = await client.auth.updateUser({ password });
       if (error) throw error;
@@ -230,7 +311,9 @@
   };
   window.cloudLogout = async () => {
     try {
+      if(busy) throw new Error('同步进行中，请完成后再退出。');
       if (client) { const { error } = await client.auth.signOut({ scope: 'local' }); if (error) throw error; }
+      localStorage.setItem(ENTRY_SIGNED_OUT,'1'); entryGranted=false; offlineEntry=false; recoveryMode=false; entryMode='login';
       user = null; session = null; cryptoKey = null; keySalt = null; vault = null; vaultLoaded = false;
       setStatus('已退出当前设备账号。其他设备的登录状态不受影响。', 'success');
     } catch (error) { setStatus(error.message || '退出失败', 'error'); }
@@ -308,7 +391,9 @@
     vault = data || null; vaultLoaded = true; return vault;
   }
   async function loadVaultState() {
-    if (!client || !user) return;
+    if (localOnly || !client || !user) return;
+    if(localOwnerMismatch()){setStatus('本机已有其他账号的数据，已阻止同步。','error');return;}
+    localStorage.removeItem(ENTRY_SIGNED_OUT);
     try {
       vaultLoaded = false; await fetchVault();
       const saved = await keyringGet(user.id);
@@ -327,7 +412,7 @@
   window.cloudUnlockExisting = async () => {
     try {
       if (!vault || !user) throw new Error('未找到该账号的云端数据。');
-      const pass = document.getElementById('cloud-unlock-pass')?.value || '';
+      const pass = authInput('cloud-unlock-pass')?.value || '';
       if (!pass) throw new Error('请输入同步加密密码。');
       setStatus('正在解锁加密数据……', 'busy');
       const candidate = await deriveEncryptionKey(pass, vault.salt);
@@ -340,8 +425,8 @@
   window.cloudCreateVault = async () => {
     try {
       if (!user || vault) throw new Error('当前账号已存在云端数据，或尚未登录。');
-      const pass = document.getElementById('cloud-new-pass')?.value || '';
-      const confirmPass = document.getElementById('cloud-new-pass2')?.value || '';
+      const pass = authInput('cloud-new-pass')?.value || '';
+      const confirmPass = authInput('cloud-new-pass2')?.value || '';
       if (pass.length < 12) throw new Error('同步加密密码至少 12 位。');
       if (pass !== confirmPass) throw new Error('两次输入的同步加密密码不一致。');
       setStatus('正在生成本机加密密钥……', 'busy');
@@ -646,6 +731,8 @@
     finally { busy = false; refreshPanel(); }
   };
   async function cloudSyncNow(manual = false) {
+    if (localOnly) return;
+    if(localOwnerMismatch()){setStatus('本机已有其他账号的数据，已阻止同步。','error');return;}
     if (!client || !user) { setStatus('请先连接 Supabase 并登录。', 'error'); return; }
     if (!cryptoKey || !keySalt) { setStatus('请先设置或解锁同步加密密码。', 'error'); return; }
     if (busy) return;
@@ -687,7 +774,7 @@
   window.cloudSyncNow = cloudSyncNow;
 
   function markLocalDirty() {
-    if (applyingCloud || !user) return;
+    if (localOnly || applyingCloud || !user || localOwnerMismatch()) return;
     const old = meta();
     setMeta({ ...old, userId: user.id, dirty: true, localChangedAt: new Date().toISOString() });
     if (cryptoKey) scheduleSync();
@@ -701,11 +788,13 @@
     nativeSetItem.call(this, key, value);
     if (this === localStorage && key === DB_KEY) markLocalDirty();
   };
-  window.addEventListener('online', () => { if (cryptoKey) scheduleSync(); });
+  window.addEventListener('online', () => { if(localOnly)return; if(offlineEntry){offlineEntry=false;refreshPanel();} if(!client)connectClient(); else if(user&&!cryptoKey)loadVaultState(); else if(cryptoKey)scheduleSync(); });
+  window.addEventListener('offline', refreshPanel);
   window.addEventListener('focus', () => { if (cryptoKey) cloudSyncNow(false); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && cryptoKey) cloudSyncNow(false); });
   pollTimer = setInterval(() => { if (cryptoKey && user && !document.hidden) cloudSyncNow(false); }, 30000);
 
   // Initialize an already configured device. No network call is made until a config exists.
-  if (config?.url && config?.key) connectClient();
+  refreshEntry();
+  if (!localOnly && config?.url && config?.key) connectClient();
 })();
