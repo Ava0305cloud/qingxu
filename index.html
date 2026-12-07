@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><meta name="theme-color" content="#f4f5f0"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="./manifest.json"><link rel="icon" type="image/png" href="./icon-192.png"><link rel="apple-touch-icon" href="./apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="晴序"><title>晴序 · 个人生活工作台 V0.32</title><style>
+<!doctype html><html lang="zh-CN"><meta name="theme-color" content="#f4f5f0"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="./manifest.json"><link rel="icon" type="image/png" href="./icon-192.png"><link rel="apple-touch-icon" href="./apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="晴序"><title>晴序 · 个人生活工作台 V0.33</title><style>
 *{box-sizing:border-box}body{margin:0;background:#f3f6f2;color:#233e34;font:14px/1.65 system-ui,'Microsoft YaHei',sans-serif}aside{position:fixed;width:210px;inset:0 auto 0 0;background:#fafcf9;border-right:1px solid #dce6df;padding:22px 14px;display:flex;flex-direction:column} .brand{display:flex;gap:12px;align-items:center;margin:0 8px 30px}.logo{background:#34775e;color:white;border-radius:12px;padding:10px;font-size:24px}.brand b{font-size:23px}small,.muted{color:#71857a}nav button{display:block;width:100%;text-align:left;background:none;border:0;padding:12px;margin:3px 0;font-size:14px}nav button.active{background:#e3f0e8;color:#28664e}button{cursor:pointer;border:1px solid #dbe5de;background:white;color:#32654f;border-radius:7px;padding:7px 12px;font:inherit}button:hover{background:#e4f0e8}.primary{background:#34775e;color:white;border-color:#34775e}.primary:hover{background:#28664e}main{margin-left:210px}header{height:62px;border-bottom:1px solid #dce6df;background:#fafcf9;display:flex;align-items:center;justify-content:space-between;padding:0 28px;position:sticky;top:0;z-index:2}article{max-width:1250px;margin:auto;padding:28px}h1{font-size:30px;margin:0}h2{font-size:18px;margin:0 0 12px}p{margin:4px 0 18px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:18px 0}.stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}.card{background:white;border:1px solid #dce6df;border-radius:14px;padding:20px;min-width:0}.stat strong{display:block;font-size:27px}.hero{background:linear-gradient(110deg,#e1f3e9,#f5f4e9);padding:34px;border-radius:15px;border:1px solid #dce6df}.line{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid #e6ece8}.line>div{flex:1;min-width:0;overflow-wrap:anywhere}.line small{display:block}.done{text-decoration:line-through;color:#819187}.bar{height:7px;background:#e5eee8;border-radius:9px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:#619e80}.tools{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}.tabs button.on{background:#e0eee5;font-weight:bold}.three{grid-template-columns:repeat(3,minmax(0,1fr))}dialog{border:1px solid #dce6df;border-radius:15px;padding:24px;width:min(440px,92vw);color:inherit}dialog::backdrop{background:#19382c55}label{display:block;margin:12px 0}input,select,textarea{width:100%;padding:9px;border:1px solid #cddbd2;border-radius:7px;font:inherit;color:inherit;background:white}input[type=checkbox]{width:19px;height:19px;accent-color:#34775e}textarea{min-height:90px}.bottom{margin-top:auto}.hour{display:flex;gap:18px;min-height:38px;border-top:1px solid #e5ebe7;padding:8px}.hour small{width:45px}.empty{color:#87958c;padding:15px 0}.pill{background:#e5f1e8;border-radius:6px;padding:3px 8px;font-size:12px}.right{float:right} @media(max-width:760px){aside{position:static;width:auto;padding:10px}.brand{margin:0 0 8px}nav{display:flex;overflow:auto}nav button{white-space:nowrap;width:auto}.bottom{display:none}main{margin:0}header{padding:0 12px;position:static}article{padding:15px}.grid,.three{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{padding:22px}h1{font-size:25px}}
 
 .timeline{position:relative;margin-top:12px}.tick{height:36px;border-top:1px solid #e5ebe7;color:#71857a;font-size:11px;padding-top:3px}.tick:nth-child(even){border-top-style:dashed}.event{position:absolute;background:#e3f0e8;border:1px solid #a8cbb7;border-left:4px solid #34775e;border-radius:6px;padding:4px 7px;overflow:auto;display:flex;gap:6px;align-items:flex-start;font-size:12px}.event button{padding:1px 5px;font-size:11px}.event input{flex:none}.event div{flex:1;min-width:0;overflow-wrap:anywhere}.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:10px 0}.calhead{text-align:center;color:#71857a;font-size:11px}.cell{min-height:45px;padding:4px 2px;text-align:center;border:1px solid #e0e8e2;border-radius:6px;background:#f7faf7;font-size:11px;overflow-wrap:anywhere}.cell.hit{background:#dcefe2;border-color:#a8cbb7}.cell.today{outline:2px solid #34775e;outline-offset:-2px}.cell b{display:block;font-size:12px}.cell span{display:block}.moods button{flex:1;min-width:65px}.moods b{display:block;font-size:25px}.calnav{display:flex;align-items:center;justify-content:space-between;gap:5px;margin:8px 0}.calnav button{padding:4px 8px}
@@ -215,6 +215,7 @@ aside .bottom{display:none!important}nav button{user-select:none;-webkit-user-se
  input[type=date],input[type=time],input[type=datetime-local],input[type=month]{width:100%;min-width:0}
  #app img,dialog img{max-width:100%}
 }
+@media(max-width:760px){html,body{overscroll-behavior-x:none}}
 </style><a class="skip" href="#app">跳转到内容</a><aside><div class="brand"><span class="logo">☼</span><div><b>晴序</b><br><small>个人生活工作台</small></div></div><nav id="nav" aria-label="工作台导航"></nav><button class="bottom" onclick="go(9)">⚙ 我的空间 · 偏好与数据</button></aside><main><header><b id="heading"></b><div><small id="today"></small><button class="primary" onclick="edit('tasks')">＋ 新建任务</button></div></header><article id="app"></article></main><dialog id="modal" aria-labelledby="mt"><form id="form"><h2 id="mt"></h2><div id="fields"></div><div class="tools"><button class="primary" type="submit">保存</button><button type="button" onclick="modal.close()">取消</button><button type="button" id="del">删除</button></div></form></dialog><dialog id="period-dialog" aria-labelledby="period-title"></dialog><dialog id="photo-dialog" aria-label="阅读图片"></dialog><script>
 const names=['今日概览','计划与任务','习惯打卡','阅读管理','健身运动','自我提升','日记复盘','财务管理','生活管理','我的空间','医疗记录','睡眠记录'],icons=['⌂','▦','☑','▤','⌁','◇','✎','▣','⊞','⚙'];const date=()=>{let d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};let day=date(),habitReviewDay=date(),page=0,tab=0;const schemas={medical:[['name','记录标题'],['date','日期','date'],['part','身体部位','select','全身/其他|头部|眼睛|耳鼻喉|口腔牙齿|颈肩|胸部|腹部|腰背|上肢|下肢|皮肤|妇科/泌尿|心理与睡眠'],['type','记录类型','select','症状|就医|体检|其他|疫苗'],['note','详细描述','textarea']],tasks:[['name','任务名称'],['date','开始日期','date'],['time','开始时间','halftime'],['minutes','时长（小时）','hours']],habits:[['name','习惯名称'],['freq','周期','select','每天|每周|每月'],['target','目标次数','number']],books:[['name','书名'],['author','作者'],['status','状态','select','在读|已读'],['current','已读页数','number'],['total','总页数','number'],['note','笔记','textarea']],sports:[['name','运动项目'],['date','日期','date'],['minutes','时长（分钟）','number'],['cal','消耗千卡','number'],['note','备注','textarea']],study:[['name','学习内容'],['date','日期','date'],['minutes','时长（分钟）','number'],['note','学习笔记','textarea']],money:[['name','项目'],['date','日期','date'],['type','类型','select','支出|收入'],['amount','金额','number'],['category','分类']],life:[['name','名称'],['status','状态','select','想看|在看|看完'],['note','备注','textarea']],journal:[['date','日期','date'],['mood','心情','mood'],['note','今日记录','textarea']]};let db;try{db=JSON.parse(localStorage.getItem('qingxu-v1'))}catch{}if(!db)db=Object.fromEntries(Object.keys(schemas).map(k=>[k,[]]));if(!Array.isArray(db.medical))db.medical=[];function migrateMedical(data){for(const x of data.medical){if(!['症状','就医','体检','其他','疫苗'].includes(x.type))x.type=['门诊就医','检查检验','复查'].includes(x.type)?'就医':'其他';let extra=[['就诊信息',x.hospital],['检查结果',x.result],['用药及医嘱',x.medication]].filter(([k,v])=>v).map(([k,v])=>k+'：'+v);if(extra.length)x.note=[x.note,...extra].filter(Boolean).join('\n');for(const k of ['hospital','result','medication','severity','status','followup'])delete x[k];}}migrateMedical(db);
 // V0.19 data migration: preserve legacy journal text and normalize book progress.
@@ -251,7 +252,9 @@ function patchChildren(parent,fresh){
 }
 function renderContent(out){
  if(renderedPage!==page||page===9){
+  const preserveCloud=renderedPage===page&&page===9?app.querySelector('.cloud-sync-card'):null;
   app.classList.remove('page-enter');app.innerHTML=out;
+  if(preserveCloud){const replacement=app.querySelector('.cloud-sync-card');if(replacement&&replacement.querySelector('.cloud-sync-body')?.dataset.state===preserveCloud.querySelector('.cloud-sync-body')?.dataset.state)replacement.replaceWith(preserveCloud)}
   // Only navigation has an entrance animation; date/tab changes never restart it.
   if(renderedPage!==page){app.classList.add('page-enter')}
  }else{
@@ -1020,13 +1023,13 @@ function journalRows(a){return rows('journal',a,x=>`<div><b>${esc(x.date)} · ${
 function journalPage(){const todayRows=journalOn(day),selected=journalDay,all=[...db.journal].reverse().sort((a,b)=>String(b.date).localeCompare(String(a.date)));return dates()+card('当天的心情',`<small>点击心情新增一条记录，不覆盖之前的心情。</small><div class="tools moods">${[1,2,3,4,5].map(n=>`<button class="${moodsOn(day).includes(emojis[n-1])?'primary':''}" onclick="mood(${n})"><b>${emojis[n-1]}</b>${['很低落','有些疲惫','平稳','不错','很开心'][n-1]}</button>`).join('')}</div>`)+card('当日记录',`<div class="tools">${btn('journal','新增记录')}</div>${journalRows(todayRows)}`)+grid(card('最近记录',`<p class="muted calendar-record-scope">${selected?esc(selected)+' · 当日记录':'全部日期'}</p>${journalRows(selected?all.filter(x=>x.date===selected):all)}`)+filterCalendarCard('心情日历',6,d=>dailyCell(6,d)))}
 function readingRecordHTML(){const selected=readingDay;const list=db.books.flatMap((b,bi)=>(b.readLogs||[]).map((l,li)=>({b,bi,l,li}))).filter(({l})=>!selected||l.date===selected).reverse().sort((a,b)=>String(b.l.date).localeCompare(String(a.l.date)));return `<p class="muted calendar-record-scope">${selected?esc(selected)+' · 当日阅读记录':'全部日期'} · 共 ${list.length} 条</p>`+(list.map(({b,bi,l,li})=>`<div class="line"><div><b>${esc(b.name)}</b><small>${esc(l.date)} · ${esc(l.minutes||0)} 分钟${l.pages!=null?' · '+esc(l.pages)+' 页':''}</small>${l.note?`<small class="record-note">${esc(l.note)}</small>`:''}${(l.images||[]).map((a,i)=>`<button class="photo-link" onclick="viewPhoto(bookOwners(db.books[${bi}])[${li+1}].images[${i}])">▧ ${esc(a.name)}</button>`).join('')}</div></div>`).join('')||empty)}
 
-// V0.32 — touch swipe between visible main navigation items, without hijacking nested scrollers.
+// V0.33 — inward edge gestures plus regular swipes between visible main navigation items.
 (function installMobilePageSwipe(){
  const mobile=()=>matchMedia('(max-width:760px)').matches;
  let gesture=null, suppressUntil=0;
  function excluded(target){
   if(!(target instanceof Element))return true;
-  if(target.closest('input,textarea,select,option,[contenteditable],a,summary,dialog,.tabs,.time-wheel,.time-wheels,.sleep-chart-wrap,.overview-controls,[data-overview-drag]'))return true;
+  if(target.closest('header button,input,textarea,select,option,[contenteditable],a,summary,dialog,.tabs,.time-wheel,.time-wheels,.sleep-chart-wrap,.overview-controls,[data-overview-drag]'))return true;
   for(let el=target;el&&el!==app;el=el.parentElement){
    const style=getComputedStyle(el);
    if(/auto|scroll/.test(style.overflowX)&&el.scrollWidth>el.clientWidth+2)return true;
@@ -1034,39 +1037,40 @@ function readingRecordHTML(){const selected=readingDay;const list=db.books.flatM
   return false;
  }
  function blocked(){return !mobile()||overviewEditing||!!overviewDrag||!!navGesture||!!document.querySelector('dialog[open]')||!!window.getSelection()?.toString()||(window.visualViewport?.scale||1)>1.05}
- app.addEventListener('touchstart',e=>{
+ document.querySelector('main').addEventListener('touchstart',e=>{
   gesture=null;if(e.touches.length!==1||blocked()||excluded(e.target))return;
   const t=e.touches[0],width=document.documentElement.clientWidth;
-  // Leave the screen edges to Safari's native back/forward gesture.
-  if(t.clientX<24||t.clientX>width-24)return;
-  gesture={id:t.identifier,x:t.clientX,y:t.clientY,at:performance.now(),page,axis:null};
+  // Recognize inward motion from either edge (32 CSS px), in addition to normal swipes.
+  const edge=t.clientX<=32?'left':t.clientX>=width-32?'right':null;
+  gesture={id:t.identifier,x:t.clientX,y:t.clientY,at:performance.now(),page,axis:null,edge};
  },{passive:true});
- app.addEventListener('touchmove',e=>{
+ document.querySelector('main').addEventListener('touchmove',e=>{
   if(!gesture)return;
   if(e.touches.length!==1||blocked()||gesture.page!==page){gesture=null;return}
   const t=e.touches[0];if(t.identifier!==gesture.id){gesture=null;return}
   const dx=t.clientX-gesture.x,dy=t.clientY-gesture.y,ax=Math.abs(dx),ay=Math.abs(dy);
-  if(!gesture.axis&&Math.max(ax,ay)>=10){
-   if(ay>=ax||ay>ax*.65){gesture=null;return}
+  if(!gesture.axis&&Math.max(ax,ay)>=(gesture.edge?6:10)){
+   if(ay>=ax||ay>ax*.65||(gesture.edge==='left'&&dx<0)||(gesture.edge==='right'&&dx>0)){gesture=null;return}
    gesture.axis='x';
   }
   if(gesture.axis==='x'&&e.cancelable)e.preventDefault();
  },{passive:false});
- app.addEventListener('touchend',e=>{
+ document.querySelector('main').addEventListener('touchend',e=>{
   const g=gesture;gesture=null;if(!g||blocked()||g.page!==page||e.touches.length)return;
   const t=Array.from(e.changedTouches).find(t=>t.identifier===g.id);if(!t)return;
   const dx=t.clientX-g.x,dy=t.clientY-g.y;
-  if(Math.abs(dx)<64||Math.abs(dx)<Math.abs(dy)*1.6||performance.now()-g.at>1000)return;
+  if(Math.abs(dx)<(g.edge?48:64)||Math.abs(dx)<Math.abs(dy)*1.6||performance.now()-g.at>1000||(g.edge==='left'&&dx<0)||(g.edge==='right'&&dx>0))return;
   if(e.cancelable)e.preventDefault();suppressUntil=performance.now()+300;
   const order=visibleNav(),i=order.indexOf(page),next=order[i+(dx<0?1:-1)];
   if(i>=0&&next!==undefined)go(next);
  },{passive:false});
- app.addEventListener('touchcancel',()=>{gesture=null},{passive:true});
- app.addEventListener('click',e=>{if(e.detail>0&&performance.now()<suppressUntil){e.preventDefault();e.stopImmediatePropagation();suppressUntil=0}},{capture:true});
+ document.querySelector('main').addEventListener('touchcancel',()=>{gesture=null},{passive:true});
+ document.querySelector('main').addEventListener('click',e=>{if(e.detail>0&&performance.now()<suppressUntil){e.preventDefault();e.stopImmediatePropagation();suppressUntil=0}},{capture:true});
 })();
 
 render();checkReminders();refreshStorageInfo();migrateLegacyAttachments().then(n=>{if(n){refreshStorageInfo();render()}}).catch(err=>console.warn('Attachment migration issue',err));setInterval(checkReminders,15000);window.addEventListener('focus',checkReminders);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkReminders()});
 </script>
+<script src="./cloud-config.js"></script>
 <script src="./cloud-sync.js"></script>
 <script>
 // PWA deployment wrapper: all application records remain in the existing browser storage.

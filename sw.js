@@ -1,10 +1,10 @@
 // Qingxu static application cache. Increment RELEASE for each published update.
-const RELEASE = '0.32-mobile.1';
+const RELEASE = '0.33-auth-edge.1';
 const SCOPE = self.registration.scope;
 const PREFIX = 'qingxu-static:' + SCOPE + ':';
 const CACHE = PREFIX + RELEASE;
 const APP = new URL('index.html', SCOPE).href;
-const ASSETS = ['index.html','manifest.json','cloud-sync.js','icon-192.png','icon-512.png','apple-touch-icon.png'].map(p => new URL(p,SCOPE).href);
+const ASSETS = ['index.html','manifest.json','cloud-config.js','cloud-sync.js','icon-192.png','icon-512.png','apple-touch-icon.png'].map(p => new URL(p,SCOPE).href);
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);

@@ -1,4 +1,4 @@
-/* Qingxu Cloud Sync V0.31
+/* Qingxu Cloud Sync V0.33
  * Supabase Auth + Postgres + private Storage.
  * App data and attachments are encrypted in the browser before upload (AES-256-GCM).
  * The encryption key is derived from a separate user passphrase and stored locally
@@ -16,7 +16,17 @@
   const ITERATIONS = 310000;
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
-  let config = readJson(CONFIG_KEY, null);
+  // Prefer the deployment configuration, with a compatible legacy-device fallback.
+  const deployed = window.QINGXU_CLOUD_CONFIG || {};
+  function validPublicConfig(c) {
+    if (!c || typeof c.url !== 'string' || typeof c.key !== 'string') return false;
+    try { if (new URL(c.url).protocol !== 'https:') return false; } catch (_) { return false; }
+    if (/^sb_publishable_[A-Za-z0-9_-]+$/.test(c.key)) return true;
+    // Legacy JWT is allowed only when its decoded role is anon, never service_role.
+    try { const part = c.key.split('.')[1]; return c.key.split('.').length === 3 && JSON.parse(atob(part.replace(/-/g,'+').replace(/_/g,'/'))).role === 'anon'; } catch (_) { return false; }
+  }
+  const legacy = readJson(CONFIG_KEY, null);
+  let config = validPublicConfig(deployed) ? deployed : (validPublicConfig(legacy) && (!deployed.url || legacy.url === deployed.url) ? legacy : null);
   let client = null;
   let session = null;
   let user = null;
@@ -28,7 +38,7 @@
   let applyingCloud = false;
   let debounceTimer = null;
   let pollTimer = null;
-  let statusText = '尚未配置云端服务';
+  let statusText = config ? '正在连接晴序账号服务……' : '账号服务尚未由管理员配置';
   let statusKind = 'neutral';
   let conflictOpen = false;
   let deferredConflictKey = '';
@@ -48,7 +58,24 @@
     if (refresh) refreshPanel();
   }
   function refreshPanel() {
-    try { if (typeof page !== 'undefined' && page === 9 && typeof render === 'function') render(); } catch (_) {}
+    try {
+      if (typeof page === 'undefined' || page !== 9) return;
+      const old = document.querySelector('.cloud-sync-card');
+      if (!old) { if (typeof render === 'function') render(); return; }
+      const template = document.createElement('template');
+      template.innerHTML = cloudSyncCard();
+      const fresh = template.content.firstElementChild;
+      // Never replace the settings page or an unchanged login/unlock form during polling.
+      const status = old.querySelector('.cloud-sync-status');
+      const nextStatus = fresh.querySelector('.cloud-sync-status');
+      if (status.className !== nextStatus.className) status.className = nextStatus.className;
+      if (status.textContent !== nextStatus.textContent) status.querySelector('b').textContent = nextStatus.textContent;
+      const body = old.querySelector('.cloud-sync-body'), nextBody = fresh.querySelector('.cloud-sync-body');
+      if (!body || !nextBody) { old.replaceWith(fresh); return; }
+      if (body.dataset.state !== nextBody.dataset.state) { old.querySelector(".cloud-heading h2").textContent = fresh.querySelector(".cloud-heading h2").textContent; body.replaceWith(nextBody); return; }
+      const details = body.querySelector('.cloud-sync-details'), nextDetails = nextBody.querySelector('.cloud-sync-details');
+      if (details && nextDetails && details.innerHTML !== nextDetails.innerHTML) details.innerHTML = nextDetails.innerHTML;
+    } catch (error) { console.warn('晴序同步状态更新失败', error); }
   }
   function formatTime(value) {
     if (!value) return '尚未同步';
@@ -58,19 +85,13 @@
 
   function cloudSyncCard() {
     const status = `<div class="cloud-sync-status cloud-${statusKind}"><b>${statusIcon()} ${safeText(statusText)}</b></div>`;
-    const configForm = `<details class="cloud-config" ${config ? '' : 'open'}><summary>${config ? '修改 Supabase 连接配置' : '第一步：配置 Supabase 项目'}</summary>
-      <label>Project URL<input id="cloud-project-url" type="url" autocomplete="url" placeholder="https://xxxxxxxx.supabase.co" value="${safeText(config?.url || '')}"></label>
-      <label>Publishable key / anon public key<input id="cloud-publishable-key" type="text" autocomplete="off" placeholder="sb_publishable_... 或旧版 anon key" value="${safeText(config?.key || '')}"></label>
-      <small>只填写 Supabase 的 Publishable key（或旧版 anon public key）。绝对不要填写 service_role、secret key。</small>
-      <div class="tools"><button class="primary" type="button" onclick="cloudSaveConfig()">保存并连接</button>${config ? '<button type="button" onclick="cloudForgetConfig()">清除本机配置</button>' : ''}</div>
-    </details>`;
     let body = '';
     if (!config?.url || !config?.key) {
-      body = `<p class="muted">先创建 Supabase 项目，再填写项目 URL 和公开密钥。连接配置只保存在当前设备，其他设备也需要填写一次。</p>`;
+      body = `<p class="muted">晴序账号服务尚未完成部署配置，请联系网站管理员。本机记录仍可正常使用。</p>`;
     } else if (!client) {
-      body = `<p class="muted">已保存项目配置。首次连接需要从官方 CDN 加载 Supabase 客户端；离线时云同步不可用，本地功能仍可使用。</p><div class="tools"><button class="primary" onclick="cloudRetryConnect()">重新连接</button></div>`;
+      body = `<p class="muted">正在连接晴序账号服务。若暂时无法连接，请检查网络后重试；本地功能仍可使用。</p><div class="tools"><button class="primary" onclick="cloudRetryConnect()">重新连接</button></div>`;
     } else if (!user) {
-      body = `<p class="muted">使用同一个邮箱账号登录所有设备。注册后如收到验证邮件，请先完成邮箱验证。</p>
+      body = `<p class="muted">使用邮箱和密码注册或登录晴序，所有设备使用同一账号。首次注册可能需要验证邮箱。</p>
         <label>邮箱<input id="cloud-auth-email" type="email" autocomplete="username" placeholder="name@example.com"></label>
         <label>登录密码<input id="cloud-auth-password" type="password" autocomplete="current-password" minlength="8" placeholder="至少 8 位"></label>
         <div class="tools"><button class="primary" onclick="cloudSignIn()">登录</button><button onclick="cloudSignUp()">注册账号</button><button onclick="cloudResetPassword()">忘记登录密码</button></div>`;
@@ -99,7 +120,9 @@
           <div class="tools"><button class="primary" onclick="cloudSyncNow(true)">↻ 立即同步</button><button onclick="cloudShowHistory()">云端历史版本</button><button onclick="cloudLogout()">退出当前设备账号</button></div>`;
       }
     }
-    return `<section class="card cloud-sync-card"><div class="cloud-heading"><h2>☁ 云端账号与多设备同步</h2><span class="pill">V0.31</span></div>${status}${configForm}${body}<div class="cloud-privacy"><b>隐私保护</b><small>晴序在浏览器端使用 AES-256-GCM 加密记录与附件，再上传到 Supabase 私有存储。Supabase 只保存密文；每个账号通过数据库 RLS 隔离。同步加密密码不会上传。请勿把 service_role 密钥放进网页。</small></div></section>`;
+    const mode = !config ? 'unconfigured' : !client ? 'connecting' : !user ? 'login' : recoveryMode ? 'recovery' : !vaultLoaded ? 'loading' : !cryptoKey ? (vault ? 'unlock' : 'create') : 'ready';
+    const state = safeText(mode + ':' + (user?.id || ''));
+    return `<section class="card cloud-sync-card"><div class="cloud-heading"><h2>☁ ${!user ? '晴序账号' : '云端账号与多设备同步'}</h2><span class="pill">V0.33</span></div>${status}<div class="cloud-sync-body" data-state="${state}">${body}</div><div class="cloud-privacy"><b>隐私保护</b><small>记录和附件在设备上加密后才上传。云端账号之间有独立访问权限；同步加密密码不会上传。请勿在公共或多人共用的浏览器中保存私人资料。</small></div></section>`;
   }
   window.cloudSyncCard = cloudSyncCard;
 
@@ -142,7 +165,7 @@
         session = nextSession; user = nextUser;
         if (changed) { cryptoKey = null; keySalt = null; vault = null; vaultLoaded = false; }
         setTimeout(async () => {
-          if (user) await loadVaultState();
+          if (user) { if (!vaultLoaded || event === 'PASSWORD_RECOVERY') await loadVaultState(); }
           else { vaultLoaded = false; setStatus('已连接，请登录或注册。', 'success'); }
           refreshPanel();
         }, 0);
@@ -158,27 +181,6 @@
     refreshPanel();
   }
   window.cloudRetryConnect = () => connectClient();
-  window.cloudSaveConfig = async () => {
-    const url = document.getElementById('cloud-project-url')?.value.trim().replace(/\/$/, '');
-    const key = document.getElementById('cloud-publishable-key')?.value.trim();
-    try {
-      if (!url || !key) throw new Error('请填写 Project URL 和 Publishable key。');
-      const parsed = new URL(url);
-      if (parsed.protocol !== 'https:') throw new Error('Supabase Project URL 必须使用 HTTPS。');
-      if (/service_role|secret/i.test(key)) throw new Error('检测到疑似 service_role / secret 密钥。请改用 Publishable key 或 anon public key。');
-      if (client && user) await client.auth.signOut({ scope: 'local' });
-      client = null; user = null; session = null; cryptoKey = null; vault = null; vaultLoaded = false;
-      config = { url, key }; writeJson(CONFIG_KEY, config);
-      await connectClient();
-    } catch (error) { setStatus(error.message, 'error'); }
-  };
-  window.cloudForgetConfig = async () => {
-    if (!confirm('清除本机的 Supabase 连接配置并退出当前设备账号？云端数据不会删除。')) return;
-    try { if (client) await client.auth.signOut({ scope: 'local' }); } catch (_) {}
-    localStorage.removeItem(CONFIG_KEY); config = null; client = null; user = null; session = null; cryptoKey = null; vault = null; vaultLoaded = false;
-    setStatus('本机连接配置已清除；云端数据未删除。', 'neutral');
-  };
-
   function authFields() {
     const email = document.getElementById('cloud-auth-email')?.value.trim();
     const password = document.getElementById('cloud-auth-password')?.value || '';
@@ -188,7 +190,7 @@
   }
   window.cloudSignUp = async () => {
     try {
-      if (!client) throw new Error('请先保存 Supabase 连接配置。');
+      if (!client) throw new Error('晴序账号服务尚未连接，请检查网络后重试。');
       const { email, password } = authFields();
       setStatus('正在创建账号……', 'busy');
       const { data, error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: location.href.split('#')[0] } });
@@ -199,7 +201,7 @@
   };
   window.cloudSignIn = async () => {
     try {
-      if (!client) throw new Error('请先保存 Supabase 连接配置。');
+      if (!client) throw new Error('晴序账号服务尚未连接，请检查网络后重试。');
       const { email, password } = authFields();
       setStatus('正在登录……', 'busy');
       const { data, error } = await client.auth.signInWithPassword({ email, password });
@@ -677,7 +679,7 @@
         await uploadSnapshot(local, remoteRevision); return;
       }
       vault = row;
-      setStatus(manual ? '已检查：本机与云端数据一致。' : '已同步，数据保持一致。', 'success');
+      if (manual || statusKind !== 'success' || !/一致|同步成功/.test(statusText)) setStatus(manual ? '已检查：本机与云端数据一致。' : '已同步，数据保持一致。', 'success');
     } catch (error) {
       setStatus(error.message || '同步失败。请检查 Supabase 表、RLS 策略及网络。', 'error');
     } finally { busy = false; refreshPanel(); }
