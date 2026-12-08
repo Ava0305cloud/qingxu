@@ -1,10 +1,10 @@
 // Qingxu static application cache. Increment RELEASE for each published update.
-const RELEASE = '0.34-entry-local.2';
+const RELEASE = '0.35-web-push.1';
 const SCOPE = self.registration.scope;
 const PREFIX = 'qingxu-static:' + SCOPE + ':';
 const CACHE = PREFIX + RELEASE;
 const APP = new URL('index.html', SCOPE).href;
-const ASSETS = ['index.html','manifest.json','cloud-config.js','cloud-sync.js','icon-192.png','icon-512.png','apple-touch-icon.png'].map(p => new URL(p,SCOPE).href);
+const ASSETS = ['index.html','manifest.json','cloud-config.js','cloud-sync.js','push-config.js','push-client.js','icon-192.png','icon-512.png','apple-touch-icon.png'].map(p => new URL(p,SCOPE).href);
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
@@ -39,3 +39,6 @@ self.addEventListener('fetch', event => {
     event.respondWith((async () => (await (await caches.open(CACHE)).match(request)) || fetch(request))());
   }
 });
+
+self.addEventListener('push', event=>{event.waitUntil((async()=>{let data={};try{data=event.data?.json()||{}}catch{}await self.registration.showNotification(data.title==='晴序 · 后台推送测试'?'晴序 · 后台推送测试':'晴序 · 提醒',{body:data.title==='晴序 · 后台推送测试'?'后台推送已送达。':'你有一项待处理的提醒，请打开晴序查看。',icon:new URL('icon-192.png',SCOPE).href,tag:typeof data.tag==='string'?data.tag:'qingxu-reminder',data:{url:SCOPE}})})());});
+self.addEventListener('notificationclick',event=>{event.notification.close();event.waitUntil((async()=>{const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});for(const c of windows)if(c.url.startsWith(SCOPE)){await c.focus();return;}await self.clients.openWindow(SCOPE);})());});

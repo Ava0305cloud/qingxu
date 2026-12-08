@@ -1,4 +1,4 @@
-/* Qingxu Cloud Sync V0.34
+/* Qingxu Cloud Sync V0.35
  * Supabase Auth + Postgres + private Storage.
  * App data and attachments are encrypted in the browser before upload (AES-256-GCM).
  * The encryption key is derived from a separate user passphrase and stored locally
@@ -196,7 +196,7 @@
     }
     const mode = localOnly ? 'local' : !config ? 'unconfigured' : !client ? 'connecting' : !user ? 'login' : recoveryMode ? 'recovery' : !vaultLoaded ? 'loading' : !cryptoKey ? (vault ? 'unlock' : 'create') : 'ready';
     const state = safeText(mode + ':' + (user?.id || ''));
-    return `<section class="card cloud-sync-card"><div class="cloud-heading"><h2>☁ ${localOnly ? '本机使用与云同步' : !user ? '晴序账号' : '云端账号与多设备同步'}</h2><span class="pill">V0.34</span></div>${status}<div class="cloud-sync-body" data-state="${state}">${body}</div><div class="cloud-privacy"><b>隐私保护</b><small>记录和附件在设备上加密后才上传。云端账号之间有独立访问权限；同步加密密码不会上传。请勿在公共或多人共用的浏览器中保存私人资料。</small></div></section>`;
+    return `<section class="card cloud-sync-card"><div class="cloud-heading"><h2>☁ ${localOnly ? '本机使用与云同步' : !user ? '晴序账号' : '云端账号与多设备同步'}</h2><span class="pill">V0.35</span></div>${status}<div class="cloud-sync-body" data-state="${state}">${body}</div><div class="cloud-privacy"><b>隐私保护</b><small>记录和附件在设备上加密后才上传。云端账号之间有独立访问权限；同步加密密码不会上传。请勿在公共或多人共用的浏览器中保存私人资料。</small></div></section>`;
   }
   window.cloudSyncCard = cloudSyncCard;
 
@@ -312,6 +312,7 @@
   window.cloudLogout = async () => {
     try {
       if(busy) throw new Error('同步进行中，请完成后再退出。');
+      await window.qingxuPushBeforeLogout?.();
       if (client) { const { error } = await client.auth.signOut({ scope: 'local' }); if (error) throw error; }
       localStorage.setItem(ENTRY_SIGNED_OUT,'1'); entryGranted=false; offlineEntry=false; recoveryMode=false; entryMode='login';
       user = null; session = null; cryptoKey = null; keySalt = null; vault = null; vaultLoaded = false;
@@ -769,9 +770,14 @@
       if (manual || statusKind !== 'success' || !/一致|同步成功/.test(statusText)) setStatus(manual ? '已检查：本机与云端数据一致。' : '已同步，数据保持一致。', 'success');
     } catch (error) {
       setStatus(error.message || '同步失败。请检查 Supabase 表、RLS 策略及网络。', 'error');
-    } finally { busy = false; refreshPanel(); }
+    } finally { busy = false; refreshPanel(); window.qingxuPushSchedule?.(); }
   }
   window.cloudSyncNow = cloudSyncNow;
+  window.qingxuPushBridge = {
+    ready:()=>!!(client&&user&&cryptoKey&&vaultLoaded&&!localOnly&&!localOwnerMismatch()&&!busy&&!meta().dirty&&meta().userId===user.id&&Number(meta().revision)>0),
+    authenticated:()=>!!(client&&user&&!localOnly&&!localOwnerMismatch()), owner:()=>user?.id, revision:()=>Number(meta().revision||0),
+    rpc:async(name,args)=>{if(!['qingxu_push_register','qingxu_push_devices_list','qingxu_push_disable','qingxu_push_replace','qingxu_push_test'].includes(name))throw Error('Invalid push action');const {data,error}=await client.rpc(name,args);if(error)throw error;return data;}
+  };
 
   function markLocalDirty() {
     if (localOnly || applyingCloud || !user || localOwnerMismatch()) return;
