@@ -1,5 +1,5 @@
 // Qingxu static application cache. Increment RELEASE for each published update.
-const RELEASE = '0.36.1-unified-notification-settings';
+const RELEASE = '0.36.2-push-readiness-fix';
 const SCOPE = self.registration.scope;
 const PREFIX = 'qingxu-static:' + SCOPE + ':';
 const CACHE = PREFIX + RELEASE;

@@ -775,6 +775,7 @@
   window.cloudSyncNow = cloudSyncNow;
   window.qingxuPushBridge = {
     ready:()=>!!(client&&user&&cryptoKey&&vaultLoaded&&!localOnly&&!localOwnerMismatch()&&!busy&&!meta().dirty&&meta().userId===user.id&&Number(meta().revision)>0),
+    canPush:()=>!!(client&&user&&cryptoKey&&vaultLoaded&&!localOnly&&!localOwnerMismatch()&&meta().userId===user.id),
     authenticated:()=>!!(client&&user&&!localOnly&&!localOwnerMismatch()), owner:()=>user?.id, revision:()=>Number(meta().revision||0),
     rpc:async(name,args)=>{if(!['qingxu_push_register','qingxu_push_devices_list','qingxu_push_disable','qingxu_push_replace','qingxu_push_test'].includes(name))throw Error('Invalid push action');const {data,error}=await client.rpc(name,args);if(error)throw error;return data;}
   };
