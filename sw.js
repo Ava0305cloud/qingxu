@@ -1,5 +1,5 @@
 // Qingxu static application cache. Increment RELEASE for each published update.
-const RELEASE = '0.35.1-task-time-delete-fix-pushkey';
+const RELEASE = '0.36-task-push-only-deep-link';
 const SCOPE = self.registration.scope;
 const PREFIX = 'qingxu-static:' + SCOPE + ':';
 const CACHE = PREFIX + RELEASE;
@@ -24,7 +24,6 @@ self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin || !url.href.startsWith(SCOPE)) return;
-  // Only cache the application shell, never user records, attachments or external links.
   if (request.mode === 'navigate' && (url.pathname === new URL(SCOPE).pathname || url.pathname === new URL(APP).pathname)) {
     event.respondWith((async () => {
       try {
@@ -40,5 +39,45 @@ self.addEventListener('fetch', event => {
   }
 });
 
-self.addEventListener('push', event=>{event.waitUntil((async()=>{let data={};try{data=event.data?.json()||{}}catch{}await self.registration.showNotification(data.title==='晴序 · 后台推送测试'?'晴序 · 后台推送测试':'晴序 · 提醒',{body:data.title==='晴序 · 后台推送测试'?'后台推送已送达。':'你有一项待处理的提醒，请打开晴序查看。',icon:new URL('icon-192.png',SCOPE).href,tag:typeof data.tag==='string'?data.tag:'qingxu-reminder',data:{url:SCOPE}})})());});
-self.addEventListener('notificationclick',event=>{event.notification.close();event.waitUntil((async()=>{const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});for(const c of windows)if(c.url.startsWith(SCOPE)){await c.focus();return;}await self.clients.openWindow(SCOPE);})());});
+async function showQingxuNotification(data){
+  const isTest=data.kind==='test'||data.title==='晴序 · 后台推送测试';
+  const title=isTest?'晴序 · 后台推送测试':'晴序 · 任务提醒';
+  const body=isTest?'后台推送已送达。':String(data.body||'有一项任务需要处理。').slice(0,300);
+  const target=new URL('./',SCOPE);
+  if(!isTest&&typeof data.taskId==='string'&&typeof data.taskDate==='string'){
+    target.searchParams.set('qingxuTask',data.taskId);
+    target.searchParams.set('qingxuDate',data.taskDate);
+  }
+  await self.registration.showNotification(title,{
+    body,
+    icon:new URL('icon-192.png',SCOPE).href,
+    badge:new URL('icon-192.png',SCOPE).href,
+    tag:typeof data.tag==='string'?data.tag:'qingxu-task-reminder',
+    renotify:false,
+    data:{url:target.href,taskId:data.taskId||'',taskDate:data.taskDate||''}
+  });
+}
+self.addEventListener('push',event=>{
+  event.waitUntil((async()=>{let data={};try{data=event.data?.json()||{}}catch{}await showQingxuNotification(data)})());
+});
+self.addEventListener('notificationclick',event=>{
+  event.notification.close();
+  event.waitUntil((async()=>{
+    const notificationData=event.notification.data||{};
+    let target=notificationData.url||'';
+    if(!target&&typeof notificationData.taskId==='string'&&typeof notificationData.taskDate==='string'){
+      const taskUrl=new URL('./',SCOPE);
+      taskUrl.searchParams.set('qingxuTask',notificationData.taskId);
+      taskUrl.searchParams.set('qingxuDate',notificationData.taskDate);
+      target=taskUrl.href;
+    }
+    target=target||SCOPE;
+    const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    for(const client of windows){
+      if(client.url.startsWith(SCOPE)){
+        try{const navigated=await client.navigate(target);await (navigated||client).focus();return;}catch(_){try{await client.focus();return;}catch(__){}}
+      }
+    }
+    await self.clients.openWindow(target);
+  })());
+});

@@ -65,7 +65,7 @@
     const root = document.documentElement, wasLocked = root.classList.contains('entry-locked');
     root.classList.toggle('entry-locked', locked);
     if (locked && !wasLocked) { for(const d of document.querySelectorAll('dialog[open]:not(.cloud-choice-dialog)')) d.close(); window.scrollTo(0,0); }
-    if (!locked && wasLocked) { if(typeof go === 'function') go(0); if(typeof checkReminders === 'function') checkReminders(); }
+    if (!locked && wasLocked) { if(typeof go === 'function') go(0); window.qingxuHandlePendingPushLink?.(); if(typeof checkReminders === 'function') checkReminders(); }
   }
   function refreshEntry() {
     const panel = document.getElementById('entry-body'); if (!panel) return;
