@@ -65,7 +65,7 @@
     const root = document.documentElement, wasLocked = root.classList.contains('entry-locked');
     root.classList.toggle('entry-locked', locked);
     if (locked && !wasLocked) { for(const d of document.querySelectorAll('dialog[open]:not(.cloud-choice-dialog)')) d.close(); window.scrollTo(0,0); }
-    if (!locked && wasLocked) { if(typeof go === 'function') go(0); window.qingxuHandlePendingPushLink?.(); if(typeof checkReminders === 'function') checkReminders(); }
+    if (!locked && wasLocked) { if(typeof go === 'function') go(0); if(typeof checkReminders === 'function') checkReminders(); }
   }
   function refreshEntry() {
     const panel = document.getElementById('entry-body'); if (!panel) return;
@@ -775,7 +775,6 @@
   window.cloudSyncNow = cloudSyncNow;
   window.qingxuPushBridge = {
     ready:()=>!!(client&&user&&cryptoKey&&vaultLoaded&&!localOnly&&!localOwnerMismatch()&&!busy&&!meta().dirty&&meta().userId===user.id&&Number(meta().revision)>0),
-    canPush:()=>!!(client&&user&&cryptoKey&&vaultLoaded&&!localOnly&&!localOwnerMismatch()&&meta().userId===user.id),
     authenticated:()=>!!(client&&user&&!localOnly&&!localOwnerMismatch()), owner:()=>user?.id, revision:()=>Number(meta().revision||0),
     rpc:async(name,args)=>{if(!['qingxu_push_register','qingxu_push_devices_list','qingxu_push_disable','qingxu_push_replace','qingxu_push_test'].includes(name))throw Error('Invalid push action');const {data,error}=await client.rpc(name,args);if(error)throw error;return data;}
   };
