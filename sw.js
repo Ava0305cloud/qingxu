@@ -1,5 +1,5 @@
 // Qingxu static application cache. Increment RELEASE for each published update.
-const RELEASE = '0.35.1-task-time-delete-fix-pushkey';
+const RELEASE = '0.35.2-task-push-deeplink-dev1';
 const SCOPE = self.registration.scope;
 const PREFIX = 'qingxu-static:' + SCOPE + ':';
 const CACHE = PREFIX + RELEASE;
@@ -40,5 +40,6 @@ self.addEventListener('fetch', event => {
   }
 });
 
-self.addEventListener('push', event=>{event.waitUntil((async()=>{let data={};try{data=event.data?.json()||{}}catch{}await self.registration.showNotification(data.title==='晴序 · 后台推送测试'?'晴序 · 后台推送测试':'晴序 · 提醒',{body:data.title==='晴序 · 后台推送测试'?'后台推送已送达。':'你有一项待处理的提醒，请打开晴序查看。',icon:new URL('icon-192.png',SCOPE).href,tag:typeof data.tag==='string'?data.tag:'qingxu-reminder',data:{url:SCOPE}})})());});
-self.addEventListener('notificationclick',event=>{event.notification.close();event.waitUntil((async()=>{const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});for(const c of windows)if(c.url.startsWith(SCOPE)){await c.focus();return;}await self.clients.openWindow(SCOPE);})());});
+function notificationTarget(data){const target=new URL(typeof data.url==='string'?data.url:SCOPE,SCOPE);if(typeof data.taskId==='string'&&typeof data.taskDate==='string'){target.searchParams.set('pushTask',data.taskId);target.searchParams.set('pushDate',data.taskDate);}return target.href;}
+self.addEventListener('push',event=>{event.waitUntil((async()=>{let data={};try{data=event.data?.json()||{}}catch{}const isTest=data.title==='晴序 · 后台推送测试';const isTask=data.kind==='task'||(typeof data.taskId==='string'&&typeof data.taskDate==='string');const title=isTest?'晴序 · 后台推送测试':isTask?'晴序 · 任务提醒':'晴序 · 任务提醒';const body=isTest?'后台推送已送达。':String(data.body||data.taskName||'你有一项待处理的任务。').slice(0,240);await self.registration.showNotification(title,{body,icon:new URL('icon-192.png',SCOPE).href,tag:typeof data.tag==='string'?data.tag:isTask?'qingxu-task-'+data.taskId+'-'+data.taskDate:'qingxu-reminder',data:{url:notificationTarget(data),taskId:data.taskId||null,taskDate:data.taskDate||null}});})());});
+self.addEventListener('notificationclick',event=>{event.notification.close();event.waitUntil((async()=>{const data=event.notification.data||{};const target=notificationTarget({url:data.url,taskId:data.taskId,taskDate:data.taskDate});const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});for(const c of windows)if(c.url.startsWith(SCOPE)){try{await c.navigate(target);}catch(_){}await c.focus();return;}await self.clients.openWindow(target);})());});
