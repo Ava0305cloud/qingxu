@@ -228,7 +228,7 @@ const names=['今日概览','计划与任务','习惯打卡','阅读管理','健
 // V0.19 data migration: preserve legacy journal text and normalize book progress.
 for(const b of db.books||[]){if(b.status==='想读')b.status='在读';if(b.previous===undefined)b.previous=0;if(b.current===undefined)b.current=0;if(Number(b.total)>0&&Number(b.current)>=Number(b.total))b.status='已读'}
 for(const j of db.journal||[]){if(j.note===undefined)j.note=[j.morning,j.evening].filter(Boolean).join('\n\n');}
-const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const save=()=>{localStorage.setItem('qingxu-v1',JSON.stringify(db));render()};const askConfirm=(message,confirmLabel='确定删除')=>{const dialog=document.getElementById('confirm-dialog'),text=document.getElementById('confirm-message'),accept=document.getElementById('confirm-accept');text.textContent=message;accept.textContent=confirmLabel;dialog.returnValue='';return new Promise(resolve=>{dialog.addEventListener('close',()=>resolve(dialog.returnValue==='confirm'),{once:true});dialog.showModal()})};const go=n=>{if(n!==0){overviewDragEnd(false);overviewEditing=false;}if(page!==n)clearCalendarSelection(page,false);page=n;tab=0;if(n===8){lifeView='home';lifeQuery='';lifeFilter='全部';lifeTag='';}render();revealNav(page);window.scrollTo(0,0)};const sum=(a,k)=>a.reduce((s,x)=>s+Number(x[k]||0),0);const card=(t,b)=>`<section class="card"><h2>${t}</h2>${b}</section>`;const stat=(t,v,s='')=>`<section class="card stat"><small>${t}</small><strong>${v}</strong><small>${s}</small></section>`;const grid=(s,c='')=>`<div class="grid ${c}">${s}</div>`;const btn=(k,t)=>`<button class="primary" onclick="edit('${k}')">＋ ${t}</button>`;const empty='<div class="empty">暂无记录，添加第一条吧。</div>';const bar=p=>`<div class="bar"><i style="width:${Math.max(0,Math.min(100,p))}%"></i></div>`;const rows=(k,a,fn)=>a.map(x=>`<div class="line">${fn(x)}<button onclick="edit('${k}','${x.id}')">编辑</button></div>`).join('')||empty;const taskrow=x=>`<input type="checkbox" ${x.done?'checked':''} onchange="toggle('${x.id}')"><div class="${x.done?'done':''}"><b>${esc(x.name)}</b><small>${esc(x.time||'未排时间')} · ${Number(x.minutes||30)/60} 小时${reminderLabel(x)}${x.repeat&&x.repeat!=='none'?' · ↻ '+esc(repeatLabel(x)):''}</small></div>`;const habitrow=x=>`<input type="checkbox" ${(x.logs||[]).includes(date())?'checked':''} onchange="check('${x.id}')"><div><b>${esc(x.name)}</b><small>${esc(x.freq)} ${esc(x.target)} 次 · 累计 ${(x.logs||[]).length} 次</small></div>`;function toggle(id){let x=db.tasks.find(x=>x.id===id);if(x){x.done=!x.done;save();return}let o=occurrence(id);if(!o)return;let {rule,d}=o;rule.completed=rule.completed||{};if(rule.completed[d])delete rule.completed[d];else rule.completed[d]=true;save()}function check(id){habitReviewDay=date();habitDate(id,date())}function shift(n){clearCalendarSelection(page,false);let d=new Date(day+'T12:00:00');d.setDate(d.getDate()+n);day=fmt(d);render()}const dates=()=>periodBar('day');const tabs=a=>`<div class="tools tabs">${a.map((x,i)=>`<button class="${tab===i?'on':''}" onclick="tab=${i};render()">${x}</button>`).join('')}</div>`;
+const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const save=()=>{localStorage.setItem('qingxu-v1',JSON.stringify(db));render()};const askConfirm=(message,confirmLabel='确定删除')=>{const dialog=document.getElementById('confirm-dialog'),text=document.getElementById('confirm-message'),accept=document.getElementById('confirm-accept');text.textContent=message;accept.textContent=confirmLabel;dialog.returnValue='';return new Promise(resolve=>{dialog.addEventListener('close',()=>resolve(dialog.returnValue==='confirm'),{once:true});dialog.showModal()})};const go=n=>{if(n!==0){overviewDragEnd(false);overviewEditing=false;}if(page!==n)clearCalendarSelection(page,false);page=n;tab=0;if(n===8){lifeView='home';lifeQuery='';lifeFilter='全部';lifeTag='';}render();revealNav(page);window.scrollTo(0,0)};const sum=(a,k)=>a.reduce((s,x)=>s+Number(x[k]||0),0);const card=(t,b)=>`<section class="card"><h2>${t}</h2>${b}</section>`;const stat=(t,v,s='')=>`<section class="card stat"><small>${t}</small><strong>${v}</strong><small>${s}</small></section>`;const grid=(s,c='')=>`<div class="grid ${c}">${s}</div>`;const btn=(k,t)=>`<button class="primary" onclick="edit('${k}')">＋ ${t}</button>`;const empty='<div class="empty">暂无记录，添加第一条吧。</div>';const bar=p=>`<div class="bar"><i style="width:${Math.max(0,Math.min(100,p))}%"></i></div>`;const rows=(k,a,fn)=>a.map(x=>`<div class="line"${k==='tasks'?' data-task-id="'+esc(x.id)+'"':''}>${fn(x)}<button onclick="edit('${k}','${x.id}')">编辑</button></div>`).join('')||empty;const taskrow=x=>`<input type="checkbox" ${x.done?'checked':''} onchange="toggle('${x.id}')"><div class="${x.done?'done':''}"><b>${esc(x.name)}</b><small>${esc(x.time||'未排时间')} · ${Number(x.minutes||30)/60} 小时${reminderLabel(x)}${x.repeat&&x.repeat!=='none'?' · ↻ '+esc(repeatLabel(x)):''}</small></div>`;const habitrow=x=>`<input type="checkbox" ${(x.logs||[]).includes(date())?'checked':''} onchange="check('${x.id}')"><div><b>${esc(x.name)}</b><small>${esc(x.freq)} ${esc(x.target)} 次 · 累计 ${(x.logs||[]).length} 次</small></div>`;function toggle(id){let x=db.tasks.find(x=>x.id===id);if(x){x.done=!x.done;save();return}let o=occurrence(id);if(!o)return;let {rule,d}=o;rule.completed=rule.completed||{};if(rule.completed[d])delete rule.completed[d];else rule.completed[d]=true;save()}function check(id){habitReviewDay=date();habitDate(id,date())}function shift(n){clearCalendarSelection(page,false);let d=new Date(day+'T12:00:00');d.setDate(d.getDate()+n);day=fmt(d);render()}const dates=()=>periodBar('day');const tabs=a=>`<div class="tools tabs">${a.map((x,i)=>`<button class="${tab===i?'on':''}" onclick="tab=${i};render()">${x}</button>`).join('')}</div>`;
 const navPaths=["M3 10 12 3l9 7v10h-6v-6H9v6H3z", "M4 6h16v15H4z M8 3v6 M16 3v6 M4 11h16", "M5 4h14v16H5z M8 12l3 3 5-6", "M3 5h7l2 2 2-2h7v14h-7l-2 2-2-2H3z", "M2 12h5l3-7 4 14 3-7h5", "M2 9l10-5 10 5-10 5z M6 11v6l6 3 6-3v-6", "M4 20l4-1 12-12-4-4L4 15z", "M3 6h18v14H3z M3 10h18 M16 15h3", "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z"];function navIcon(i){return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${(i===11?"M20.5 14A8.7 8.7 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z":i===10?"M12 21s-9-5.5-9-12a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6.5-9 12-9 12z M8 12h8 M12 8v8":(i===9?"M12 3v3 M12 18v3 M3 12h3 M18 12h3 M5 5l2 2 M17 17l2 2 M19 5l-2 2 M7 17l-2 2 M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8":navPaths[i]))}"/></svg>`} let renderedPage=-1,renderedNav='';
 function patchView(node,fresh){
  if(node.nodeType!==fresh.nodeType||node.nodeName!==fresh.nodeName){node.replaceWith(fresh.cloneNode(true));return}
@@ -356,7 +356,7 @@ function setupTimeWheels(root=fields.querySelector('.time-control'),required=fal
  toggle.addEventListener('click',()=>{if(required)expanded=!expanded;else active=!active;sync()});sync()
 }
 
-function timeline(t){let events=t.filter(x=>/^\d\d:\d\d$/.test(x.time||'')).map(x=>{let [h,m]=x.time.split(':').map(Number);return {x,start:h*60+m,end:h*60+m+Number(x.minutes||30)}}).sort((a,b)=>a.start-b.start);let start=Math.min(360,...events.map(e=>Math.floor(e.start/30)*30)),end=Math.max(1380,...events.map(e=>Math.ceil(e.end/30)*30));let lanes=[];for(let e of events){let i=lanes.findIndex(v=>v<=e.start);if(i<0)i=lanes.length;lanes[i]=e.end;e.lane=i}let n=Math.max(1,lanes.length);return `<div class="timeline">${Array.from({length:(end-start)/30},(_,i)=>{let m=start+i*30;return `<div class="tick">${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}</div>`}).join('')}${events.map(e=>`<div class="event" style="top:${(e.start-start)*1.2}px;height:${Math.max(36,(e.end-e.start)*1.2)}px;left:calc(48px + (100% - 48px) * ${e.lane/n});width:calc((100% - 48px) / ${n} - 3px)">${taskrow(e.x)}<button onclick="edit('tasks','${e.x.id}')">编辑</button></div>`).join('')}</div>`}
+function timeline(t){let events=t.filter(x=>/^\d\d:\d\d$/.test(x.time||'')).map(x=>{let [h,m]=x.time.split(':').map(Number);return {x,start:h*60+m,end:h*60+m+Number(x.minutes||30)}}).sort((a,b)=>a.start-b.start);let start=Math.min(360,...events.map(e=>Math.floor(e.start/30)*30)),end=Math.max(1380,...events.map(e=>Math.ceil(e.end/30)*30));let lanes=[];for(let e of events){let i=lanes.findIndex(v=>v<=e.start);if(i<0)i=lanes.length;lanes[i]=e.end;e.lane=i}let n=Math.max(1,lanes.length);return `<div class="timeline">${Array.from({length:(end-start)/30},(_,i)=>{let m=start+i*30;return `<div class="tick">${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}</div>`}).join('')}${events.map(e=>`<div class="event" data-task-id="${esc(e.x.id)}" style="top:${(e.start-start)*1.2}px;height:${Math.max(36,(e.end-e.start)*1.2)}px;left:calc(48px + (100% - 48px) * ${e.lane/n});width:calc((100% - 48px) / ${n} - 3px)">${taskrow(e.x)}<button onclick="edit('tasks','${e.x.id}')">编辑</button></div>`).join('')}</div>`}
 function calnav(mode){return periodBar(mode)}
 function weekStart(d){let x=new Date(d+'T12:00:00');x.setDate(x.getDate()-(x.getDay()+6)%7);return fmt(x)}
 function calshift(n,mode){clearCalendarSelection(page,false);let x=new Date(day+'T12:00:00');if(mode==='week')x.setDate(x.getDate()+n*7);else{x.setDate(1);x.setMonth(x.getMonth()+n)}day=fmt(x);render()}
@@ -1075,6 +1075,47 @@ function readingRecordHTML(){const selected=readingDay;const list=db.books.flatM
  document.querySelector('main').addEventListener('touchcancel',()=>{gesture=null},{passive:true});
  document.querySelector('main').addEventListener('click',e=>{if(e.detail>0&&performance.now()<suppressUntil){e.preventDefault();e.stopImmediatePropagation();suppressUntil=0}},{capture:true});
 })();
+
+
+let pendingPushTask=null;
+function openPendingPushTask(){
+ const pending=pendingPushTask;
+ if(!pending||document.documentElement.classList.contains('entry-locked'))return false;
+ pendingPushTask=null;
+ day=pending.taskDate;
+ go(1);
+ requestAnimationFrame(()=>{
+  const target=Array.from(document.querySelectorAll('[data-task-id]')).find(el=>el.dataset.taskId===pending.taskId);
+  if(target){
+   target.scrollIntoView({behavior:'smooth',block:'center'});
+   target.style.outline='3px solid #34775e';
+   target.style.outlineOffset='3px';
+   window.setTimeout(()=>{target.style.outline='';target.style.outlineOffset='';},5000);
+  }
+ });
+ return true;
+}
+function qingxuOpenTaskFromPush(taskId,taskDate){
+ if(typeof taskId!=='string'||!taskId||taskId.length>240||! /^\d{4}-\d{2}-\d{2}$/.test(String(taskDate||'')))return false;
+ pendingPushTask={taskId,taskDate};
+ return openPendingPushTask();
+}
+window.qingxuOpenTaskFromPush=qingxuOpenTaskFromPush;
+window.addEventListener('load',()=>{
+ const url=new URL(location.href);
+ const taskId=url.searchParams.get('qingxuTaskId');
+ const taskDate=url.searchParams.get('qingxuTaskDate');
+ if(taskId&&taskDate){
+  url.searchParams.delete('qingxuTaskId');
+  url.searchParams.delete('qingxuTaskDate');
+  history.replaceState(null,'',url.pathname+url.search+url.hash);
+  qingxuOpenTaskFromPush(taskId,taskDate);
+ }
+},{once:true});
+const pushEntryObserver=new MutationObserver(()=>{
+ if(!document.documentElement.classList.contains('entry-locked'))openPendingPushTask();
+});
+pushEntryObserver.observe(document.documentElement,{attributes:true,attributeFilter:['class']});
 
 render();checkReminders();refreshStorageInfo();migrateLegacyAttachments().then(n=>{if(n){refreshStorageInfo();render()}}).catch(err=>console.warn('Attachment migration issue',err));setInterval(checkReminders,15000);window.addEventListener('focus',checkReminders);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkReminders()});
 </script>
