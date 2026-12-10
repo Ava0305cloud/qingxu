@@ -1,5 +1,5 @@
 // Qingxu static application cache. Increment RELEASE for each published update.
-const RELEASE = '0.35.1-task-time-delete-fix-pushkey';
+const RELEASE = '0.35.2-task-push-content';
 const SCOPE = self.registration.scope;
 const PREFIX = 'qingxu-static:' + SCOPE + ':';
 const CACHE = PREFIX + RELEASE;
@@ -40,5 +40,42 @@ self.addEventListener('fetch', event => {
   }
 });
 
-self.addEventListener('push', event=>{event.waitUntil((async()=>{let data={};try{data=event.data?.json()||{}}catch{}await self.registration.showNotification(data.title==='晴序 · 后台推送测试'?'晴序 · 后台推送测试':'晴序 · 提醒',{body:data.title==='晴序 · 后台推送测试'?'后台推送已送达。':'你有一项待处理的提醒，请打开晴序查看。',icon:new URL('icon-192.png',SCOPE).href,tag:typeof data.tag==='string'?data.tag:'qingxu-reminder',data:{url:SCOPE}})})());});
-self.addEventListener('notificationclick',event=>{event.notification.close();event.waitUntil((async()=>{const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});for(const c of windows)if(c.url.startsWith(SCOPE)){await c.focus();return;}await self.clients.openWindow(SCOPE);})());});
+self.addEventListener('push', event=>{
+ event.waitUntil((async()=>{
+  let data={};
+  try{data=event.data?.json()||{}}catch{}
+  const isTest=data.title==='晴序 · 后台推送测试';
+  const isTask=data.kind==='task'&&typeof data.taskId==='string'&&data.taskId.length>0&&/^\d{4}-\d{2}-\d{2}$/.test(String(data.taskDate||''));
+  const title=isTask?'晴序 · 任务提醒':isTest?'晴序 · 后台推送测试':'晴序 · 提醒';
+  const body=isTask?String(data.body||'你有一项任务需要处理。').slice(0,300):isTest?'后台推送已送达。':'你有一项待处理的提醒，请打开晴序查看。';
+  await self.registration.showNotification(title,{
+   body,
+   icon:new URL('icon-192.png',SCOPE).href,
+   tag:typeof data.tag==='string'?data.tag:'qingxu-reminder',
+   data:{url:SCOPE,kind:isTask?'task':isTest?'test':'general',taskId:isTask?data.taskId:null,taskDate:isTask?data.taskDate:null}
+  });
+ })());
+});
+self.addEventListener('notificationclick',event=>{
+ const notification=event.notification;
+ notification.close();
+ event.waitUntil((async()=>{
+  const data=notification.data||{};
+  const target=new URL('index.html',SCOPE);
+  const isTask=data.kind==='task'&&typeof data.taskId==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(String(data.taskDate||''));
+  if(isTask){
+   target.searchParams.set('qingxuTaskId',data.taskId);
+   target.searchParams.set('qingxuTaskDate',data.taskDate);
+  }
+  const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+  for(const client of windows){
+   if(!client.url.startsWith(SCOPE))continue;
+   if(isTask){
+    try{await client.navigate(target.href);await client.focus();return;}catch(_){}
+   }else{
+    await client.focus();return;
+   }
+  }
+  await self.clients.openWindow(target.href);
+ })());
+});
