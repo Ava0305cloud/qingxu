@@ -618,10 +618,18 @@
     if (!unchanged) scheduleSync();
     setStatus(unchanged ? '同步成功，云端与本机数据一致。' : '已上传当前快照；本机随后又有新修改，将继续同步。', 'success');
   }
-  async function downloadSnapshot(row) {
+  async function downloadSnapshot(row, expectedLocalHash) {
     setStatus('正在解密云端记录……', 'busy');
     const next = await decryptSnapshot(row.encrypted_payload);
     await downloadAttachments(next);
+    // Local-first allows editing while sync runs. Never overwrite edits made during the download.
+    if (expectedLocalHash) {
+      const currentLocalHash = await sha256(JSON.stringify(db));
+      if (currentLocalHash !== expectedLocalHash || meta().dirty) {
+        await resolveDivergence(row, 'conflict');
+        return;
+      }
+    }
     const oldIds = allAttachments(db).map(a => a.id);
     applyingCloud = true;
     try {
@@ -817,7 +825,7 @@
       const lastRevision = Number(currentMeta.revision || 0), remoteRevision = Number(row.revision || 0);
       if (remoteRevision > lastRevision) {
         if (dirty) { await resolveDivergence(row, 'conflict'); return; }
-        await downloadSnapshot(row); return;
+        await downloadSnapshot(row, localHash); return;
       }
       if (remoteRevision < lastRevision) {
         await resolveDivergence(row, 'conflict'); return;
