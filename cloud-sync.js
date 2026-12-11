@@ -1,4 +1,4 @@
-/* Qingxu Cloud Sync V0.35
+/* Qingxu Cloud Sync V0.36.0
  * Supabase Auth + Postgres + private Storage.
  * App data and attachments are encrypted in the browser before upload (AES-256-GCM).
  * The encryption key is derived from a separate user passphrase and stored locally
