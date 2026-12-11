@@ -1,5 +1,5 @@
 // Qingxu static application cache. Increment RELEASE for each published update.
-const RELEASE = '0.35.1-task-time-delete-fix-pushkey';
+const RELEASE = '0.36.0-local-first-left-rail';
 const SCOPE = self.registration.scope;
 const PREFIX = 'qingxu-static:' + SCOPE + ':';
 const CACHE = PREFIX + RELEASE;
@@ -26,14 +26,18 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || url.origin !== self.location.origin || !url.href.startsWith(SCOPE)) return;
   // Only cache the application shell, never user records, attachments or external links.
   if (request.mode === 'navigate' && (url.pathname === new URL(SCOPE).pathname || url.pathname === new URL(APP).pathname)) {
+    // Return the cached app shell immediately; refresh the cache without blocking this launch.
+    const updatePromise = fetch(request,{cache:'no-cache'}).then(async response => {
+      if (response.ok) { try { const cache = await caches.open(CACHE); await cache.put(APP,response.clone()); } catch (_) {} }
+      return response;
+    }).catch(() => null);
+    event.waitUntil(updatePromise.then(() => undefined));
     event.respondWith((async () => {
-      try {
-        const response = await fetch(request,{cache:'no-cache'});
-        if (response.ok) { try { const cache = await caches.open(CACHE); await cache.put(APP,response.clone()); } catch (_) {} }
-        return response;
-      } catch (_) {
-        return (await caches.open(CACHE)).match(APP).then(response => response || new Response('晴序尚未完成离线缓存，请联网打开一次。',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}}));
-      }
+      const cache = await caches.open(CACHE);
+      const cached = await cache.match(APP);
+      if (cached) return cached;
+      const network = await updatePromise;
+      return network || new Response('晴序尚未完成首次缓存，请联网打开一次。',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}});
     })());
   } else if (ASSETS.includes(url.href)) {
     event.respondWith((async () => (await (await caches.open(CACHE)).match(request)) || fetch(request))());
