@@ -1,4 +1,4 @@
-/* Qingxu Cloud Sync V0.35
+/* Qingxu Cloud Sync V0.36 测试版
  * Supabase Auth + Postgres + private Storage.
  * App data and attachments are encrypted in the browser before upload (AES-256-GCM).
  * The encryption key is derived from a separate user passphrase and stored locally
@@ -44,7 +44,7 @@
   let deferredConflictKey = '';
   let recoveryMode = false;
   let authSubscription = null;
-  let connecting = false, authResolved = false, entryGranted = false, offlineEntry = false, entryMode = 'login';
+  let connecting = false, authResolved = false, entryGranted = false, offlineEntry = false, entryMode = 'login', cachedEntryGranted = false, vaultLoading = false;
   const ENTRY_SIGNED_OUT = 'qingxu-entry-signed-out';
   const LOCAL_MODE_KEY = 'qingxu-entry-local-only';
   let localOnly = localStorage.getItem(LOCAL_MODE_KEY) === '1' && !meta().userId;
@@ -71,6 +71,13 @@
     const panel = document.getElementById('entry-body'); if (!panel) return;
     const m = meta();
     if (localOnly) { setEntryLock(false); return; }
+    // Restore an already-unlocked local workspace while the saved Supabase session is checked.
+    if (cachedEntryGranted) {
+      if (!authResolved) { setEntryLock(false); return; }
+      if (user && user.id === m.userId && cryptoKey && !recoveryMode && !localOwnerMismatch()) { entryGranted = true; setEntryLock(false); return; }
+      if (!user && canUseOffline()) { cachedEntryGranted = false; offlineEntry = true; setEntryLock(false); return; }
+      cachedEntryGranted = false; entryGranted = false;
+    }
     if (user && !localOwnerMismatch() && cryptoKey && !busy && m.userId === user.id && m.lastSyncAt && !recoveryMode) entryGranted = true;
     if (localOwnerMismatch() || recoveryMode || (authResolved && !user && !offlineEntry)) entryGranted = false;
     if ((entryGranted && user && !recoveryMode && !localOwnerMismatch()) || (offlineEntry && canUseOffline())) { setEntryLock(false); return; }
@@ -196,7 +203,7 @@
     }
     const mode = localOnly ? 'local' : !config ? 'unconfigured' : !client ? 'connecting' : !user ? 'login' : recoveryMode ? 'recovery' : !vaultLoaded ? 'loading' : !cryptoKey ? (vault ? 'unlock' : 'create') : 'ready';
     const state = safeText(mode + ':' + (user?.id || ''));
-    return `<section class="card cloud-sync-card"><div class="cloud-heading"><h2>☁ ${localOnly ? '本机使用与云同步' : !user ? '晴序账号' : '云端账号与多设备同步'}</h2><span class="pill">V0.35</span></div>${status}<div class="cloud-sync-body" data-state="${state}">${body}</div><div class="cloud-privacy"><b>隐私保护</b><small>记录和附件在设备上加密后才上传。云端账号之间有独立访问权限；同步加密密码不会上传。请勿在公共或多人共用的浏览器中保存私人资料。</small></div></section>`;
+    return `<section class="card cloud-sync-card"><div class="cloud-heading"><h2>☁ ${localOnly ? '本机使用与云同步' : !user ? '晴序账号' : '云端账号与多设备同步'}</h2><span class="pill">V0.36 测试版</span></div>${status}<div class="cloud-sync-body" data-state="${state}">${body}</div><div class="cloud-privacy"><b>隐私保护</b><small>记录和附件在设备上加密后才上传。云端账号之间有独立访问权限；同步加密密码不会上传。请勿在公共或多人共用的浏览器中保存私人资料。</small></div></section>`;
   }
   window.cloudSyncCard = cloudSyncCard;
 
@@ -240,8 +247,11 @@
         const changed = user?.id !== nextUser?.id;
         session = nextSession; user = nextUser;
         authResolved = true;
-        if (event === 'SIGNED_OUT') { entryGranted=false; offlineEntry=false; localStorage.setItem(ENTRY_SIGNED_OUT,'1'); }
-        if (changed) { entryGranted=false; offlineEntry=false; cryptoKey = null; keySalt = null; vault = null; vaultLoaded = false; }
+        if (event === 'SIGNED_OUT') { cachedEntryGranted=false; entryGranted=false; offlineEntry=false; localStorage.setItem(ENTRY_SIGNED_OUT,'1'); }
+        if (changed) {
+          const cachedOwnerMatches = !!(cachedEntryGranted && nextUser && meta().userId === nextUser.id);
+          if (!cachedOwnerMatches) { cachedEntryGranted=false; entryGranted=false; offlineEntry=false; cryptoKey = null; keySalt = null; vault = null; vaultLoaded = false; }
+        }
         setTimeout(async () => {
           if (localOnly) return;
           if (user) { if (!vaultLoaded || event === 'PASSWORD_RECOVERY') await loadVaultState(); }
@@ -314,7 +324,7 @@
       if(busy) throw new Error('同步进行中，请完成后再退出。');
       await window.qingxuPushBeforeLogout?.();
       if (client) { const { error } = await client.auth.signOut({ scope: 'local' }); if (error) throw error; }
-      localStorage.setItem(ENTRY_SIGNED_OUT,'1'); entryGranted=false; offlineEntry=false; recoveryMode=false; entryMode='login';
+      localStorage.setItem(ENTRY_SIGNED_OUT,'1'); cachedEntryGranted=false; entryGranted=false; offlineEntry=false; recoveryMode=false; entryMode='login';
       user = null; session = null; cryptoKey = null; keySalt = null; vault = null; vaultLoaded = false;
       setStatus('已退出当前设备账号。其他设备的登录状态不受影响。', 'success');
     } catch (error) { setStatus(error.message || '退出失败', 'error'); }
@@ -386,30 +396,80 @@
     return new Promise((resolve, reject) => { const tx = db.transaction(KEY_STORE, 'readwrite'); tx.objectStore(KEY_STORE).delete(userId); tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error); });
   }
 
+  async function restoreLocalFirst() {
+    if (localOnly || localStorage.getItem(ENTRY_SIGNED_OUT) === '1') return false;
+    const m = meta();
+    if (!m.userId || !m.lastSyncAt) return false;
+    try {
+      const saved = await keyringGet(m.userId);
+      if (!saved?.key || !saved?.salt) return false;
+      cryptoKey = saved.key; keySalt = saved.salt;
+      cachedEntryGranted = true; entryGranted = true;
+      setStatus('本机记录已就绪，正在后台连接云端……', 'neutral', false);
+      setEntryLock(false);
+      return true;
+    } catch (error) {
+      console.warn('晴序本机快速解锁暂不可用：', error);
+      return false;
+    }
+  }
+
   async function fetchVault() {
     const { data, error } = await client.from(TABLE).select('user_id,salt,encrypted_payload,revision,updated_at').eq('user_id', user.id).maybeSingle();
     if (error) throw error;
     vault = data || null; vaultLoaded = true; return vault;
   }
   async function loadVaultState() {
-    if (localOnly || !client || !user) return;
-    if(localOwnerMismatch()){setStatus('本机已有其他账号的数据，已阻止同步。','error');return;}
-    localStorage.removeItem(ENTRY_SIGNED_OUT);
+    if (localOnly || !client || !user || vaultLoading) return;
+    if (localOwnerMismatch()) {
+      cachedEntryGranted=false; entryGranted=false; setEntryLock(true);
+      setStatus('本机已有其他账号的数据，已阻止同步。','error'); return;
+    }
+    vaultLoading = true;
+    let remoteFetched = false;
+    const owner = user.id;
     try {
-      vaultLoaded = false; await fetchVault();
-      const saved = await keyringGet(user.id);
+      const m = meta();
+      const saved = cachedEntryGranted && cryptoKey && keySalt && m.userId === owner
+        ? { key: cryptoKey, salt: keySalt }
+        : await keyringGet(owner);
+      // Show the last successfully synced local snapshot before waiting for Supabase.
+      if (saved && m.userId === owner && m.lastSyncAt && localStorage.getItem(ENTRY_SIGNED_OUT) !== '1') {
+        cryptoKey = saved.key; keySalt = saved.salt;
+        cachedEntryGranted = true; entryGranted = true;
+        setEntryLock(false);
+        setStatus('本机记录已打开，正在后台检查云端更新……','neutral',false);
+      }
+      localStorage.removeItem(ENTRY_SIGNED_OUT);
+      vaultLoaded = false;
+      await fetchVault(); remoteFetched = true;
       if (saved && (!vault || saved.salt === vault.salt)) {
         cryptoKey = saved.key; keySalt = saved.salt;
         if (vault) await decryptSnapshot(vault.encrypted_payload, cryptoKey);
-      } else { cryptoKey = null; keySalt = vault?.salt || null; }
-      setStatus(vault ? (cryptoKey ? '已解锁，正在检查同步状态……' : '已找到云端数据，请输入同步加密密码。') : (cryptoKey ? '已找到本机加密密钥，准备首次上传。' : '账号已就绪，请设置同步加密密码。'), 'success', false);
+        cachedEntryGranted = false;
+        entryGranted = !!(m.userId === owner && m.lastSyncAt);
+      } else {
+        cryptoKey = null; keySalt = vault?.salt || null;
+        cachedEntryGranted = false; entryGranted = false;
+        setEntryLock(true);
+      }
+      setStatus(vault ? (cryptoKey ? '本机记录已打开，正在后台检查同步状态……' : '已找到云端数据，请输入同步加密密码。') : (cryptoKey ? '本机数据已就绪，准备首次上传。' : '账号已就绪，请设置同步加密密码。'), 'success', false);
       refreshPanel();
-      if (cryptoKey) await cloudSyncNow(false);
+      if (cryptoKey) await cloudSyncNow(false, vault);
     } catch (error) {
-      cryptoKey = null; keySalt = vault?.salt || null;
-      setStatus(error.message || '读取云端状态失败', 'error');
+      if (!remoteFetched && cachedEntryGranted && user?.id === meta().userId && cryptoKey) {
+        setStatus('云端暂时无法连接，本机记录仍可使用；恢复网络后会自动同步。','neutral');
+        setEntryLock(false);
+      } else {
+        cachedEntryGranted = false; entryGranted = false; cryptoKey = null; keySalt = vault?.salt || null;
+        setStatus(error.message || '读取云端状态失败', 'error');
+      }
+    } finally {
+      vaultLoading = false;
+      refreshPanel();
     }
   }
+
   window.cloudUnlockExisting = async () => {
     try {
       if (!vault || !user) throw new Error('未找到该账号的云端数据。');
@@ -558,10 +618,19 @@
     if (!unchanged) scheduleSync();
     setStatus(unchanged ? '同步成功，云端与本机数据一致。' : '已上传当前快照；本机随后又有新修改，将继续同步。', 'success');
   }
-  async function downloadSnapshot(row) {
+  async function downloadSnapshot(row, expectedLocalHash) {
     setStatus('正在解密云端记录……', 'busy');
     const next = await decryptSnapshot(row.encrypted_payload);
     await downloadAttachments(next);
+    // Local-first allows editing while sync runs. Never overwrite edits made during the download.
+    if (expectedLocalHash) {
+      const localAtCheck = JSON.stringify(db);
+      const currentLocalHash = await sha256(localAtCheck);
+      if (currentLocalHash !== expectedLocalHash || JSON.stringify(db) !== localAtCheck || meta().dirty) {
+        await resolveDivergence(row, 'conflict');
+        return;
+      }
+    }
     const oldIds = allAttachments(db).map(a => a.id);
     applyingCloud = true;
     try {
@@ -731,7 +800,7 @@
     } catch (error) { setStatus(error.message || '恢复历史版本失败', 'error'); }
     finally { busy = false; refreshPanel(); }
   };
-  async function cloudSyncNow(manual = false) {
+  async function cloudSyncNow(manual = false, prefetchedRow) {
     if (localOnly) return;
     if(localOwnerMismatch()){setStatus('本机已有其他账号的数据，已阻止同步。','error');return;}
     if (!client || !user) { setStatus('请先连接 Supabase 并登录。', 'error'); return; }
@@ -740,7 +809,7 @@
     if (!navigator.onLine) { setStatus('当前离线，修改已保存在本机；联网后会自动重试。', 'neutral'); return; }
     busy = true;
     try {
-      const row = await fetchVault();
+      const row = arguments.length > 1 ? prefetchedRow : await fetchVault();
       const currentMeta = meta();
       const sameUser = currentMeta.userId === user.id;
       const localHash = await sha256(JSON.stringify(db));
@@ -757,7 +826,7 @@
       const lastRevision = Number(currentMeta.revision || 0), remoteRevision = Number(row.revision || 0);
       if (remoteRevision > lastRevision) {
         if (dirty) { await resolveDivergence(row, 'conflict'); return; }
-        await downloadSnapshot(row); return;
+        await downloadSnapshot(row, localHash); return;
       }
       if (remoteRevision < lastRevision) {
         await resolveDivergence(row, 'conflict'); return;
@@ -800,7 +869,10 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden && cryptoKey) cloudSyncNow(false); });
   pollTimer = setInterval(() => { if (cryptoKey && user && !document.hidden) cloudSyncNow(false); }, 30000);
 
-  // Initialize an already configured device. No network call is made until a config exists.
+  // V0.36 测试版: restore the trusted local workspace first; then start remote auth and sync.
   refreshEntry();
-  if (!localOnly && config?.url && config?.key) connectClient();
+  restoreLocalFirst().finally(() => {
+    refreshEntry();
+    if (!localOnly && config?.url && config?.key) connectClient();
+  });
 })();
