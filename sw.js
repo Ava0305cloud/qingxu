@@ -1,5 +1,5 @@
 // Qingxu static application cache. Increment RELEASE for each published update.
-const RELEASE = '0.36-task-push-layout-test.1';
+const RELEASE = '0.36-task-push-layout-test.2';
 const SCOPE = self.registration.scope;
 const PREFIX = 'qingxu-static:' + SCOPE + ':';
 const CACHE = PREFIX + RELEASE;
